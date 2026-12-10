@@ -45,6 +45,9 @@ extends FloatingBox
 ## keeps both choices, and the map reads them at each draw. Thus, Reset in
 ## Options shows every icon again at once.
 
+## Server-owned names. The map reads the ground plane from them.
+const _Const := preload("res://autoload/blackout_constants.gd")
+
 ## Pixels for each tile at each zoom step.
 const ZOOM_STEPS: Array[int] = [1, 2, 3, 4, 6, 8]
 const DEFAULT_ZOOM := 3
@@ -193,12 +196,14 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## The plane of the player when the map holds it, else the ground. A map
+## with no ground shows its lowest plane.
 func _start_plane() -> int:
-	if _state.current_plane >= 0 and _map.planes.has(_state.current_plane):
+	if _map.planes.has(_state.current_plane):
 		return _state.current_plane
 
-	if _map.planes.is_empty():
-		return 0
+	if _map.planes.is_empty() or _map.planes.has(_Const.TILE_GROUND_PLANE):
+		return _Const.TILE_GROUND_PLANE
 
 	return _map.planes[0]
 

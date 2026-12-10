@@ -75,6 +75,7 @@ func _ready() -> void:
 	_a_look_change_redraws_over_some_frames(world)
 	_a_new_chunk_takes_the_edge_of_a_saved_neighbour(world)
 	_a_new_world_loads_once_at_the_start_side()
+	_a_new_lower_chunk_starts_from_the_chunk_above()
 	_remove_scratch()
 
 	if _failures > 0:
@@ -648,6 +649,70 @@ func _a_new_world_loads_once_at_the_start_side() -> void:
 	TerrainWorld.start_side = TerrainWorld.BLOCK_SIDE_DEFAULT
 	remove_child(world)
 	world.free()
+
+
+## A plane below 0 is under the ground (11/28/2026). A new chunk there starts
+## from the chunk above it. The case has its own scratch directory with one
+## ground file, so no case before it changes what it reads.
+func _a_new_lower_chunk_starts_from_the_chunk_above() -> void:
+	var directory := _scratch + "_lower"
+	var side: int = _Const.CHUNK_CORNERS_PER_SIDE
+	var tiles: int = _Const.CHUNK_SIZE * _Const.CHUNK_SIZE
+	var lower: int = _Const.TILE_GROUND_PLANE - 1
+	var corner := 5 * side + 5
+	var ground := ChunkFile.blank(0, 0)
+
+	DirAccess.make_dir_recursive_absolute(directory)
+	ground.heights[corner] = 7
+	ground.write_file(directory.path_join(ground.file_name()))
+
+	var world := TerrainWorld.new()
+
+	world.chunk_directory = directory
+	add_child(world)
+	world.move_block(Vector2i.ZERO, lower)
+
+	var cellar := world.chunks.get_chunk(Vector2i.ZERO)
+	var deep := world.chunks_on(lower - 1).get_chunk(Vector2i.ZERO)
+
+	_expect(world.plane == lower and cellar.plane == lower, "the block is on plane -1")
+	_expect(cellar.heights[corner] == 7 - TerrainWorld.NEW_PLANE_RISE,
+		"a new plane -1 chunk has the heights above minus the rise")
+	_expect(cellar.floor_names == PackedStringArray([_Const.TILE_VOID_FLOOR])
+		and cellar.flags.count(_Const.TILE_FLAG_BLOCKED) == tiles,
+		"every tile of it is void and Blocked: solid earth")
+	_expect(deep.heights[corner] == 7 - 2 * TerrainWorld.NEW_PLANE_RISE,
+		"the plane under it starts one more rise down")
+	_expect(not world.has_unsaved_changes(), "it is not saved before an edit")
+	_expect(world.chunks_on(_Const.CHUNK_PLANE_MIN) != null
+		and world.chunks_on(_Const.CHUNK_PLANE_MIN - 1) == null,
+		"the block holds each plane down to the lowest one, and no plane past it")
+
+	var edit := TerrainEdit.new()
+
+	edit.apply_floor(world.chunks, Vector2i(3, 3), _Const.TILE_DEFAULT_FLOOR)
+	world.replay_edit(edit, true)
+
+	var saved := world.save_block()
+	var reread := ChunkFile.read_file(world.chunk_path(Vector2i.ZERO))
+
+	_expect(saved == PackedStringArray(["chunk_0_0_p-1.json"]),
+		"a save writes the file of plane -1 alone, %s" % str(saved))
+	_expect(reread.error.is_empty() and reread.plane == lower,
+		"the file of the edited plane reads back as plane -1")
+
+	world.move_block(Vector2i.ZERO, _Const.CHUNK_PLANE_MIN - 3)
+
+	_expect(world.plane == _Const.CHUNK_PLANE_MIN,
+		"a plane past the bottom stops at the lowest plane")
+
+	remove_child(world)
+	world.free()
+
+	for file_name: String in DirAccess.get_files_at(directory):
+		DirAccess.remove_absolute(directory.path_join(file_name))
+
+	DirAccess.remove_absolute(directory)
 
 
 func _path_on(chunk_coord: Vector2i, plane: int) -> String:

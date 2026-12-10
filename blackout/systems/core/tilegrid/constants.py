@@ -73,15 +73,23 @@ CHUNK_FORMAT_PLAIN_WALLS: int = 1
 DEFAULT_WALL_STYLE: str = "plain"
 
 # The highest plane. Plane 0 is the ground. OSRS has four planes, 0 to 3.
-# Blackout has eight, 0 to 7 (Nick, 11/11/2026). The cost of a plane follows
+# Blackout has eight from the ground, 0 to 7 (Nick, 11/11/2026), and seven
+# under it: see PLANE_MIN. The cost of a plane follows
 # the chunks that have a file, so a plane with no file costs almost nothing.
 PLANE_MAX: int = 7
 
-# The ground plane. Its rooms have the Z WORLD_Z, as before planes.
+# The lowest plane. A plane below 0 is under the ground, on the same tiles
+# (Nick, 11/28/2026). A basement and a tunnel are on plane -1. A loop over
+# every plane starts here. A default plane is GROUND_PLANE.
+PLANE_MIN: int = -7
+
+# The ground plane. Its rooms have the Z WORLD_Z, as before planes. It is the
+# surface, not the lowest plane: see PLANE_MIN.
 GROUND_PLANE: int = 0
 
-# The room Z of a plane above the ground (Phase 7). `planes.plane_z` fills
-# it. The pool of a plane adds POOL_Z_SUFFIX, which no plane Z matches.
+# The room Z of each plane but the ground (Phase 7). `planes.plane_z` fills
+# it. Plane -1 gives `tile_world_p-1`. The pool of a plane adds
+# POOL_Z_SUFFIX, which no plane Z matches.
 PLANE_Z_TEMPLATE: str = "{world}_p{plane}"
 
 # The range of a corner height, in height steps: a signed 16-bit int.

@@ -61,6 +61,13 @@ _NEAR_FLIGHT = (26, 12)
 # A tile of plane 0 with nothing to climb.
 _PLAIN = (5, 5)
 
+# The plane under the ground (11/28/2026), and its ladder: down from plane
+# 0, up from the cellar, on the same tile. The cellar is that tile and the
+# tile east of it.
+_LOWER = tile_const.GROUND_PLANE - 1
+_CELLAR_LADDER = (40, 40)
+_CELLAR_END = (41, 40)
+
 _RADIUS = 5
 
 
@@ -90,12 +97,16 @@ def _world() -> TileWorld:
         chunkfile.ChunkObject("ladder_up", *_LADDER),
         chunkfile.ChunkObject("ladder_up", *_DEAD_LADDER),
         chunkfile.ChunkObject("stairs_up", *_FLIGHT_FOOT, rotation=_FLIGHT_TURN),
+        chunkfile.ChunkObject("ladder_down", *_CELLAR_LADDER),
     ])
     upper = _chunk(_UPPER, _CORRIDOR + [_FLIGHT_TOP], [
         chunkfile.ChunkObject("ladder_down", *_LADDER),
         chunkfile.ChunkObject("stairs_down", *_FLIGHT_TOP, rotation=_FLIGHT_TURN),
     ])
-    world = TileWorld([ground, upper])
+    lower = _chunk(_LOWER, [_CELLAR_LADDER, _CELLAR_END], [
+        chunkfile.ChunkObject("ladder_up", *_CELLAR_LADDER),
+    ])
+    world = TileWorld([ground, upper, lower])
     world.load_rooms()
 
     return world
@@ -338,6 +349,85 @@ class WalkOnAPlaneTests(_PlaneTestBase):
 
         self.assertEqual(self._where(), (_LADDER, _GROUND))
         self.assertIn("no plane", self._said())
+
+    def test_tiletp_refuses_a_plane_past_the_bottom(self):
+        self.char1.permissions.add("Builder")
+        self.char1.execute_cmd("tiletp %d,%d,%d" % (*_LADDER,
+                                                   tile_const.PLANE_MIN - 1))
+
+        self.assertEqual(self._where(), (_LADDER, _GROUND))
+        self.assertIn("no plane", self._said())
+
+
+class UnderTheGroundTests(_PlaneTestBase):
+    """A plane below 0 is a plane like each other (11/28/2026)."""
+
+    def setUp(self):
+        super().setUp()
+        movement.place(self.world.rooms, self.char1, *_CELLAR_LADDER,
+                       quiet=True)
+
+    def _go_down(self):
+        self.char1.execute_cmd("climb down")
+        self.char1.msg.reset_mock()
+
+    def test_climb_down_from_the_ground_lands_under_it(self):
+        self.char1.execute_cmd("climb down")
+
+        self.assertEqual(self._where(), (_CELLAR_LADDER, _LOWER))
+        self.assertEqual(self.char1.location.xyz[2],
+                         self.world.plane(_LOWER).world_z)
+
+    def test_climb_up_returns_to_the_ground(self):
+        self._go_down()
+        self.char1.execute_cmd("climb up")
+
+        self.assertEqual(self._where(), (_CELLAR_LADDER, _GROUND))
+
+    def test_a_walk_under_the_ground_reads_its_own_grid(self):
+        # West of the ladder is open on plane 0 and blocked in the cellar.
+        self._go_down()
+        self.char1.execute_cmd("west")
+        _walk_out()
+
+        self.assertEqual(self._where(), (_CELLAR_LADDER, _LOWER))
+
+        self.char1.execute_cmd("east")
+        _walk_out()
+
+        self.assertEqual(self._where(), (_CELLAR_END, _LOWER))
+
+    def test_tiletp_takes_a_plane_under_the_ground(self):
+        self.char1.permissions.add("Builder")
+        self.char1.execute_cmd("tiletp %d,%d,%d" % (*_CELLAR_END, _LOWER))
+
+        self.assertEqual(self._where(), (_CELLAR_END, _LOWER))
+
+    def test_a_login_returns_under_the_ground(self):
+        self._go_down()
+        self.char1._remember_tile()
+        self.char1.location = None
+        self.char1.db.prelogout_location = None
+
+        self.char1.at_pre_puppet(self.account)
+
+        self.assertEqual(self.char1.db.prelogout_location.xyz[2],
+                         self.world.plane(_LOWER).world_z)
+
+    def test_look_under_the_ground_names_the_plane(self):
+        self._go_down()
+        self.char1.execute_cmd("look")
+
+        self.assertIn("plane %d" % _LOWER, self._said())
+
+    def test_a_figure_on_the_ground_is_not_near(self):
+        above = self.char1.location
+        self._go_down()
+
+        near = neighbourhood.visible_rooms(self.char1.location, _RADIUS)
+
+        self.assertIn(self.char1.location, near)
+        self.assertNotIn(above, near)
 
 
 class PlaneReaderTests(_PlaneTestBase):

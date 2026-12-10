@@ -56,6 +56,11 @@ Every name in a chunk file is a row of a table under `world/`:
 - **Planes:** a file of plane 1 and up holds absolute heights. A tile with
   no floor there has the floor type `void` and the Blocked flag. The editor
   starts a new plane-1 chunk from the chunk below it.
+- **Under the ground:** a plane runs from -7 to 7 (11/28/2026). A plane
+  below 0 is under the ground, and its name keeps the minus sign:
+  `chunk_0_0_p-1.json`. Its heights are absolute too. A void tile there is
+  solid earth. The editor starts a new plane -1 chunk from the chunk above
+  it.
 - **Content checks:** `world/tile_checks.py` checks what the files mean
   together: each transition and each climb lands on an open tile, each object
   stands on a walkable tile, each void tile is Blocked, each sign has words,

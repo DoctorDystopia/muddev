@@ -41,6 +41,7 @@ from evennia.commands.command import Command
 from systems.core.tilegrid import constants as tile_const
 from systems.core.tilegrid import movement
 from systems.core.tilegrid.pathfind import find_nearest_path
+from systems.core.tilegrid.planes import is_plane
 from systems.core.tilegrid.world import get_world
 from systems.gameplay.movement import constants as walk_const
 from systems.gameplay.movement import walk
@@ -203,14 +204,15 @@ class CmdClimb(Command):
 
 _MSG_TELEPORT_USAGE = ("Usage: tiletp <x>,<y>[,<plane>]. Plane 0 holds chunks "
                        "{chunks}.")
-_MSG_NO_PLANE = "There is no plane {plane}. The planes are 0 to {top}."
+_MSG_NO_PLANE = "There is no plane {plane}. The planes are {low} to {top}."
 _MSG_NOT_LOADED = "No chunk holds tile ({x}, {y}) on plane {plane}."
 _MSG_NOT_WALKABLE = "Tile ({x}, {y}) on plane {plane} is blocked or water."
 _MSG_TELEPORT_FAILED = "The move to tile ({x}, {y}) failed."
 
-# `tiletp x,y` or `tiletp x,y,plane`, with or without the brackets.
+# `tiletp x,y` or `tiletp x,y,plane`, with or without the brackets. The plane
+# takes a minus sign: plane -1 is under the ground.
 _TELEPORT_RE = re.compile(
-    r"^\(?\s*(-?\d+)\s*,\s*(-?\d+)\s*(?:,\s*(\d+)\s*)?\)?$")
+    r"^\(?\s*(-?\d+)\s*,\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)?$")
 
 
 class CmdTileTeleport(Command):
@@ -222,7 +224,8 @@ class CmdTileTeleport(Command):
         tiletp <x>,<y>,<plane>
 
     Staff jump to any open tile with this command. The plane is 0, the
-    ground, when you give none. `tiletp` with no tile lists the chunks.
+    ground, when you give none. A plane below 0 is under the ground.
+    `tiletp` with no tile lists the chunks.
     """
 
     key = "tiletp"
@@ -243,8 +246,9 @@ class CmdTileTeleport(Command):
         x, y = int(match.group(1)), int(match.group(2))
         plane = int(match.group(3) or tile_const.GROUND_PLANE)
 
-        if plane > tile_const.PLANE_MAX:
+        if not is_plane(plane):
             caller.msg(_MSG_NO_PLANE.format(plane=plane,
+                                            low=tile_const.PLANE_MIN,
                                             top=tile_const.PLANE_MAX))
             return
 

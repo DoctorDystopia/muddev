@@ -53,6 +53,7 @@ func _ready() -> void:
 	_a_level_above_refuses_the_top_plane()
 	_a_ladder_places_a_pair_on_one_tile_and_floors_the_landing()
 	_stairs_land_past_the_top_step_and_cut_a_stairwell()
+	_stairs_from_a_cellar_cut_a_stairwell_in_the_ground()
 	_a_flight_that_leaves_the_block_refuses()
 	_every_up_climb_has_a_down_twin()
 	_the_ladder_and_the_stairs_tools_split_the_pairs()
@@ -390,6 +391,57 @@ func _stairs_land_past_the_top_step_and_cut_a_stairwell() -> void:
 		"Shift removes the pair by the turn of the way up")
 	_expect(sets[0].get_flags(flight[0]) & _Const.TILE_FLAG_BLOCKED == 0,
 		"and opens the steps again")
+
+
+## A plane below 0 is under the ground (11/28/2026). Stairs with their foot
+## in a cellar on plane -1 land on the ground, and the stairwell is a void
+## strip of the ground. The Stairs tool has no rule of its own for this.
+func _stairs_from_a_cellar_cut_a_stairwell_in_the_ground() -> void:
+	var sets := _planes()
+	var ground: int = _Const.TILE_GROUND_PLANE
+	var lower := ground - 1
+	var cellar := ChunkSet.new()
+	var foot := Vector2i(7, 7)
+	var turn := 1
+	var pairs := StructureTools.stairs_pairs()
+	var up_kind: String = pairs.keys()[0]
+	var run := TileTables.climb_run(up_kind)
+	var flight := ClimbRule.flight_tiles(foot, up_kind, turn, _Const.CLIMB_UP)
+	var landing := ClimbRule.landing(foot, up_kind, turn, _Const.CLIMB_UP)
+	var edit := TerrainEdit.new()
+
+	cellar.plane = lower
+
+	for coord: Vector2i in sets[ground].chunk_coords():
+		cellar.add(TerrainWorld.lower_chunk(sets[ground].get_chunk(coord), lower))
+
+	sets[lower] = cellar
+
+	# The author digs the cellar: a floor on each tile under the flight.
+	for tile: Vector2i in StructureTools.rect_tiles(Rect2i(foot, Vector2i(run + 1, 1))):
+		edit.apply_floor(cellar, tile, "concrete")
+		edit.apply_flags(cellar, tile, 0)
+
+	_expect(cellar.get_corner(foot) == sets[ground].get_corner(foot)
+		- TerrainWorld.NEW_PLANE_RISE, "the cellar starts one rise under the ground")
+	_expect(StructureTools.climb(sets, edit, lower, foot, up_kind, turn, "", false).is_empty(),
+		"the stairs are placed from plane -1")
+	_expect(cellar.objects_at(foot)[0]["kind"] == up_kind
+		and sets[ground].objects_at(landing)[0]["kind"] == pairs[up_kind],
+		"the way up stands in the cellar, and its twin on the ground")
+
+	for tile: Vector2i in flight:
+		_expect(cellar.get_flags(tile) & _Const.TILE_FLAG_BLOCKED != 0,
+			"step %s is Blocked in the cellar" % tile)
+		_expect(sets[ground].get_floor(tile) == _Const.TILE_VOID_FLOOR
+			and sets[ground].get_flags(tile) & _Const.TILE_FLAG_BLOCKED != 0,
+			"the stairwell over %s is a void, Blocked tile of the ground" % tile)
+
+	_expect(sets[ground].get_floor(landing) != _Const.TILE_VOID_FLOOR,
+		"the landing keeps the floor of the ground")
+	_expect(TerrainChecks.check_tiles(sets, edit.tiles()).is_empty(),
+		"the live check finds both ways land: %s" % [TerrainChecks.check_tiles(sets,
+			edit.tiles())])
 
 
 func _a_flight_that_leaves_the_block_refuses() -> void:

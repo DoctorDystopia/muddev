@@ -60,6 +60,13 @@ extends Node3D
 ## [method refresh_new_chunks] makes it again from the chunk below, so a
 ## sculpt of the ground moves the new chunks above it.
 ##
+## A plane below 0 is under the ground (11/28/2026). A new chunk there starts
+## from the chunk above it: its heights minus [constant NEW_PLANE_RISE],
+## every tile void and Blocked. Under the ground, void is solid earth. The
+## author paints a floor to dig a tunnel, and its walls rise to the ground
+## above. [method plane_order] gives the order that makes this work: the
+## ground first, then each plane away from it.
+##
 ## A new chunk on any plane then takes each corner that it shares with a
 ## neighbour that exists. A file or an edit exists. Outside the block, only a
 ## file counts. Thus the first edit of a new chunk saves no seam fault.
@@ -124,9 +131,9 @@ const BLOCK_SIDE_DEFAULT := 4
 const BLOCK_SIDE_MIN := 1
 
 ## The largest block. The cap bounds the cost of a load and of a redraw. An
-## 8 x 8 block holds 64 chunks on each of the eight planes. That is 512
-## chunk views at one time. Nick allowed a cap (10/21/2026), and 8 is the
-## pick here.
+## 8 x 8 block holds 64 chunks on each of the fifteen planes. That is 960
+## chunks at one time. Nick allowed a cap (10/21/2026), and 8 is the pick
+## here.
 ## [constant StructureTemplate.SIDE_MAX] reads it, so a template that fits
 ## the largest block reads.
 const BLOCK_SIDE_MAX := 8
@@ -178,7 +185,8 @@ const MARKER_NOSE_NODE := "Nose"
 		move_block(value, _plane)
 
 ## The edited plane. A change reads and saves nothing. See the class comment.
-@export_range(0, 3) var plane := 0:
+## [method move_block] holds it in the range of the planes.
+@export var plane := 0:
 	get:
 		return _plane
 	set(value):
@@ -311,8 +319,9 @@ var _centre := Vector2i.ZERO
 var _plane := 0
 var _side := clampi(start_side, BLOCK_SIDE_MIN, BLOCK_SIDE_MAX)
 
-## One [ChunkSet] for each plane, indexed by plane.
-var _planes: Array[ChunkSet] = []
+## Plane (int) -> its [ChunkSet], with a key for each plane, the lowest
+## first. A Dictionary, because a plane number can be below 0.
+var _planes := {}
 
 ## (cx, cy, plane) of each chunk of the block that came from a file, or that
 ## a save wrote. A chunk with no key here is new.
@@ -358,8 +367,8 @@ var _queued := {}
 
 
 func _init() -> void:
-	for each_plane: int in _plane_range():
-		_planes.append(_new_set(each_plane))
+	for each_plane: int in range(_Const.CHUNK_PLANE_MIN, _Const.CHUNK_PLANE_MAX + 1):
+		_planes[each_plane] = _new_set(each_plane)
 
 
 func _ready() -> void:
@@ -386,8 +395,17 @@ func _exit_tree() -> void:
 		_models = null
 
 
-static func _plane_range() -> Array:
-	return range(_Const.TILE_GROUND_PLANE, _Const.CHUNK_PLANE_MAX + 1)
+## Every plane, in the order that a new chunk needs: the ground, then each
+## plane above it from the lowest, then each plane under it from the
+## highest. A new chunk starts from the chunk one plane nearer to the
+## ground. Thus that chunk must be in memory first.
+static func plane_order() -> Array[int]:
+	var order: Array[int] = [_Const.TILE_GROUND_PLANE]
+
+	order.append_array(range(_Const.TILE_GROUND_PLANE + 1, _Const.CHUNK_PLANE_MAX + 1))
+	order.append_array(range(_Const.TILE_GROUND_PLANE - 1, _Const.CHUNK_PLANE_MIN - 1, -1))
+
+	return order
 
 
 static func _new_set(on_plane: int) -> ChunkSet:
@@ -402,20 +420,12 @@ static func _new_set(on_plane: int) -> ChunkSet:
 
 ## The set of `on_plane`, or null for a plane out of range.
 func chunks_on(on_plane: int) -> ChunkSet:
-	if on_plane < _Const.TILE_GROUND_PLANE or on_plane > _Const.CHUNK_PLANE_MAX:
-		return null
-
-	return _planes[on_plane]
+	return _planes.get(on_plane)
 
 
 ## Plane to [ChunkSet], for [method TerrainEdit.replay_planes].
 func plane_sets() -> Dictionary:
-	var sets := {}
-
-	for chunk_set: ChunkSet in _planes:
-		sets[chunk_set.plane] = chunk_set
-
-	return sets
+	return _planes.duplicate()
 
 
 ## True when the chunk at `chunk_coord` of `on_plane` is a file or an edit.
@@ -425,15 +435,18 @@ func chunk_exists(chunk_coord: Vector2i, on_plane: int) -> bool:
 	return _from_file.has(key) or _planes[on_plane].is_dirty(chunk_coord)
 
 
-## Make each new chunk above the ground again from the chunk below it, as it
-## is now. A chunk with a file or an edit keeps its data.
+## Make each new chunk off the ground again, as [method new_chunk] makes it
+## now. A chunk with a file or an edit keeps its data.
 func refresh_new_chunks() -> void:
-	for on_plane: int in range(_Const.TILE_GROUND_PLANE + 1, _Const.CHUNK_PLANE_MAX + 1):
-		var chunk_set := _planes[on_plane]
+	for on_plane: int in plane_order():
+		if on_plane == _Const.TILE_GROUND_PLANE:
+			continue
+
+		var chunk_set: ChunkSet = _planes[on_plane]
 
 		for coord: Vector2i in chunk_set.chunk_coords():
 			if not chunk_exists(coord, on_plane):
-				chunk_set.add(upper_chunk(_below(coord, on_plane), on_plane))
+				chunk_set.add(new_chunk(coord, on_plane))
 
 		_seal_new_chunks(on_plane)
 
@@ -455,7 +468,7 @@ func _set_plane(new_plane: int) -> void:
 ## saves the changed chunks of the old block first, and loads the new one. A
 ## change of the plane only loads nothing. See the class comment.
 func move_block(centre: Vector2i, new_plane: int) -> void:
-	var clamped := clampi(new_plane, _Const.TILE_GROUND_PLANE, _Const.CHUNK_PLANE_MAX)
+	var clamped := clampi(new_plane, _Const.CHUNK_PLANE_MIN, _Const.CHUNK_PLANE_MAX)
 
 	if centre == _centre and _block_ready:
 		_set_plane(clamped)
@@ -525,9 +538,10 @@ func block_has_tile(tile: Vector2i) -> bool:
 		and offset.y >= 0 and offset.y < _side
 
 
-## The path of a chunk file. `on_plane` -1 means the edited plane.
-func chunk_path(chunk_coord: Vector2i, on_plane: int = -1) -> String:
-	var file_plane := _plane if on_plane < 0 else on_plane
+## The path of a chunk file. An `on_plane` of [constant ChunkSet.NO_PLANE]
+## means the edited plane.
+func chunk_path(chunk_coord: Vector2i, on_plane: int = ChunkSet.NO_PLANE) -> String:
+	var file_plane := _plane if on_plane == ChunkSet.NO_PLANE else on_plane
 	var file_name := _Const.CHUNK_FILE_TEMPLATE.format(
 		{"cx": chunk_coord.x, "cy": chunk_coord.y, "plane": file_plane})
 
@@ -601,8 +615,9 @@ func load_block() -> void:
 	_from_file.clear()
 	_outside.clear()
 
-	# The ground first: a new chunk above starts from the chunk below.
-	for on_plane: int in _plane_range():
+	# The ground first: a new chunk starts from the chunk one plane nearer
+	# to the ground.
+	for on_plane: int in plane_order():
 		_planes[on_plane] = _new_set(on_plane)
 
 		for coord: Vector2i in block_coords():
@@ -637,38 +652,57 @@ func _read_or_new(coord: Vector2i, on_plane: int) -> ChunkFile:
 
 ## The chunk that the editor starts where no file exists. Plane 0 is flat and
 ## blank. A plane above starts from the chunk below it, as it is in memory.
+## A plane under the ground starts from the chunk above it.
 func new_chunk(coord: Vector2i, on_plane: int) -> ChunkFile:
-	if on_plane <= _Const.TILE_GROUND_PLANE:
+	if on_plane == _Const.TILE_GROUND_PLANE:
 		return ChunkFile.blank(coord.x, coord.y, on_plane)
 
-	return upper_chunk(_below(coord, on_plane), on_plane)
+	if on_plane > _Const.TILE_GROUND_PLANE:
+		return upper_chunk(_nearer(coord, on_plane), on_plane)
+
+	return lower_chunk(_nearer(coord, on_plane), on_plane)
 
 
-## The chunk under `coord` of `on_plane`. A chunk below that does not read
-## counts as new.
-func _below(coord: Vector2i, on_plane: int) -> ChunkFile:
-	var below := _planes[on_plane - 1].get_chunk(coord)
+## The chunk at `coord` one plane nearer to the ground than `on_plane`: the
+## chunk below a plane above the ground, and the chunk above a plane under
+## it. A chunk there that does not read counts as new.
+func _nearer(coord: Vector2i, on_plane: int) -> ChunkFile:
+	var step := -1 if on_plane > _Const.TILE_GROUND_PLANE else 1
+	var nearer: ChunkFile = _planes[on_plane + step].get_chunk(coord)
 
-	if below != null:
-		return below
+	if nearer != null:
+		return nearer
 
-	return new_chunk(coord, on_plane - 1)
+	return new_chunk(coord, on_plane + step)
 
 
 ## A new chunk over `below`, on `on_plane`: the heights of `below` plus
 ## [constant NEW_PLANE_RISE], every tile void and Blocked, and the areas of
 ## `below`, so the fog does not change on a climb.
 static func upper_chunk(below: ChunkFile, on_plane: int) -> ChunkFile:
-	var chunk := ChunkFile.blank(below.cx, below.cy, on_plane)
+	return _stacked_chunk(below, on_plane, NEW_PLANE_RISE)
+
+
+## A new chunk under `above`, on `on_plane`: the heights of `above` minus
+## [constant NEW_PLANE_RISE], every tile void and Blocked, and the areas of
+## `above`. Under the ground, a void tile is solid earth.
+static func lower_chunk(above: ChunkFile, on_plane: int) -> ChunkFile:
+	return _stacked_chunk(above, on_plane, -NEW_PLANE_RISE)
+
+
+## A new chunk of `on_plane` from `source`: its heights moved by `rise`
+## height steps, every tile void and Blocked, and the areas of `source`.
+static func _stacked_chunk(source: ChunkFile, on_plane: int, rise: int) -> ChunkFile:
+	var chunk := ChunkFile.blank(source.cx, source.cy, on_plane)
 
 	for index: int in chunk.heights.size():
-		chunk.heights[index] = clampi(below.heights[index] + NEW_PLANE_RISE,
+		chunk.heights[index] = clampi(source.heights[index] + rise,
 			_Const.CHUNK_HEIGHT_MIN, _Const.CHUNK_HEIGHT_MAX)
 
 	chunk.floor_names = PackedStringArray([_Const.TILE_VOID_FLOOR])
 	chunk.flags.fill(_Const.TILE_FLAG_BLOCKED)
-	chunk.area_names = below.area_names.duplicate()
-	chunk.areas = below.areas.duplicate()
+	chunk.area_names = source.area_names.duplicate()
+	chunk.areas = source.areas.duplicate()
 
 	return chunk
 
@@ -680,7 +714,7 @@ static func upper_chunk(below: ChunkFile, on_plane: int) -> ChunkFile:
 ## same plane does not. Without this step, the first edit of the new chunk
 ## saves a seam fault, and `test_chunkfile.py` fails (10/09/2026).
 func _seal_new_chunks(on_plane: int) -> void:
-	var chunk_set := _planes[on_plane]
+	var chunk_set: ChunkSet = _planes[on_plane]
 
 	for coord: Vector2i in chunk_set.chunk_coords():
 		if not chunk_exists(coord, on_plane):
@@ -757,7 +791,7 @@ func _read_outside(coord: Vector2i, on_plane: int) -> ChunkFile:
 
 
 func has_unsaved_changes() -> bool:
-	for chunk_set: ChunkSet in _planes:
+	for chunk_set: ChunkSet in _planes.values():
 		if not chunk_set.dirty_coords().is_empty():
 			return true
 
@@ -768,7 +802,7 @@ func has_unsaved_changes() -> bool:
 func unsaved_count() -> int:
 	var count := 0
 
-	for chunk_set: ChunkSet in _planes:
+	for chunk_set: ChunkSet in _planes.values():
 		count += chunk_set.dirty_coords().size()
 
 	return count
@@ -795,7 +829,7 @@ func save_block() -> PackedStringArray:
 	save_errors = PackedStringArray()
 	DirAccess.make_dir_recursive_absolute(directory())
 
-	for chunk_set: ChunkSet in _planes:
+	for chunk_set: ChunkSet in _planes.values():
 		for coord: Vector2i in chunk_set.dirty_coords():
 			var chunk := chunk_set.get_chunk(coord)
 			var path := chunk_path(coord, chunk_set.plane)
@@ -836,7 +870,7 @@ func world_chunk_files(errors: PackedStringArray) -> Array[ChunkFile]:
 		else:
 			errors.append("%s: %s" % [file_name, chunk.error])
 
-	for chunk_set: ChunkSet in _planes:
+	for chunk_set: ChunkSet in _planes.values():
 		for coord: Vector2i in chunk_set.chunk_coords():
 			var key := Vector3i(coord.x, coord.y, chunk_set.plane)
 
@@ -861,7 +895,7 @@ func rebuild_all() -> void:
 	for key: Vector3i in _views.keys():
 		_free_view(key)
 
-	for chunk_set: ChunkSet in _planes:
+	for chunk_set: ChunkSet in _planes.values():
 		for coord: Vector2i in chunk_set.chunk_coords():
 			_rebuild_key(Vector3i(coord.x, coord.y, chunk_set.plane))
 
@@ -888,7 +922,7 @@ func _rebuild_key(key: Vector3i) -> void:
 	_free_view(key)
 
 	var coord := Vector2i(key.x, key.y)
-	var chunk := _planes[key.z].get_chunk(coord)
+	var chunk := chunks_on(key.z).get_chunk(coord)
 
 	if chunk == null:
 		return
@@ -1049,7 +1083,7 @@ func _redraw_queued() -> void:
 ## Draw `parts` of the view at `key` again, in the nodes that the view has.
 func _redraw_view(key: Vector3i, parts: int) -> void:
 	var view: Dictionary = _views.get(key, {})
-	var chunk := _planes[key.z].get_chunk(Vector2i(key.x, key.y))
+	var chunk := chunks_on(key.z).get_chunk(Vector2i(key.x, key.y))
 
 	if view.is_empty() or chunk == null:
 		return
@@ -1222,7 +1256,7 @@ func rebuild_many(keys: Array[Vector3i], with_neighbours := false) -> void:
 	for key: Vector3i in keys:
 		all[key] = true
 
-		if key.z > _Const.TILE_GROUND_PLANE:
+		if key.z > _Const.CHUNK_PLANE_MIN:
 			all[key - Vector3i(0, 0, 1)] = true
 
 		# A lamp lights the chunks around its own (TileLights), so an object

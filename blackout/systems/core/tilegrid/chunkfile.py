@@ -16,7 +16,7 @@ A JSON object with these keys, in this order::
 
     format       1
     chunk        [cx, cy], global chunk coordinates
-    plane        0 to PLANE_MAX. Plane 0 is the ground
+    plane        PLANE_MIN to PLANE_MAX. Plane 0 is the ground
     size         CHUNK_SIZE
     floor_names  the floor types. `floors` holds indexes into this list
     area_names   the areas. `areas` holds indexes into this list
@@ -160,8 +160,9 @@ OBJECT_OPTIONAL_KEYS: tuple = (OBJECT_TEXT_KEY, OBJECT_LOOK_KEY,
 _NAME_RE = re.compile(const.CHUNK_NAME_PATTERN)
 _TEXT_RE = re.compile(const.CHUNK_TEXT_PATTERN)
 
-# The file name, as a pattern, for `load_directory`.
-_FILE_NAME_RE = re.compile(r"^chunk_(-?\d+)_(-?\d+)_p(\d+)\.json$")
+# The file name, as a pattern, for `load_directory`. The plane takes a minus
+# sign, as the chunk coordinates do: `chunk_0_0_p-1.json` is plane -1.
+_FILE_NAME_RE = re.compile(r"^chunk_(-?\d+)_(-?\d+)_p(-?\d+)\.json$")
 
 _INDENT = "  "
 _ROW_INDENT = "    "
@@ -631,7 +632,7 @@ def _header(data: dict) -> tuple:
 
     cx = _as_int(chunk[0], "chunk x")
     cy = _as_int(chunk[1], "chunk y")
-    plane = _int_in(data["plane"], 0, const.PLANE_MAX, "plane")
+    plane = _int_in(data["plane"], const.PLANE_MIN, const.PLANE_MAX, "plane")
 
     return cx, cy, plane, version
 

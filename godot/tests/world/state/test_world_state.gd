@@ -29,6 +29,7 @@ func _ready() -> void:
 	_a_ctrl_click_on_a_near_tile_reads_the_server_action()
 	_the_hash_matches_the_browser()
 	_the_plane_comes_from_the_room_z()
+	_a_plane_under_the_ground_is_a_plane()
 	_each_plane_keeps_its_own_chunks()
 	_a_figure_stands_on_the_ground_of_its_plane()
 	_a_move_frees_far_chunks_on_every_plane()
@@ -264,17 +265,54 @@ func _the_plane_comes_from_the_room_z() -> void:
 	_expect(WorldState.plane_of_z(_Const.TILE_WORLD_Z) == 0, "the world Z is plane 0")
 	_expect(WorldState.plane_of_z(_Const.TILE_WORLD_Z + "_p2") == 2,
 		"the template gives plane 2")
-	_expect(WorldState.plane_of_z(_Const.TILE_WORLD_Z + "_pool") == -1,
+	_expect(WorldState.plane_of_z(_Const.TILE_WORLD_Z + "_pool") == ChunkSet.NO_PLANE,
 		"a pool Z is no plane")
-	_expect(WorldState.plane_of_z(WorldState.plane_z(_Const.CHUNK_PLANE_MAX + 1)) == -1,
-		"a plane past the top is no plane")
+	_expect(WorldState.plane_of_z(WorldState.plane_z(_Const.CHUNK_PLANE_MAX + 1))
+		== ChunkSet.NO_PLANE, "a plane past the top is no plane")
+	_expect(WorldState.plane_of_z(WorldState.plane_z(_Const.CHUNK_PLANE_MIN - 1))
+		== ChunkSet.NO_PLANE, "a plane past the bottom is no plane")
 
 	var state := WorldState.new()
+
+	_expect(state.current_plane == ChunkSet.NO_PLANE and not state.on_tile_world(),
+		"a new model is on no plane")
 
 	state.ingest_room_info({"coords": [1.0, 1.0, WorldState.plane_z(1)]})
 
 	_expect(state.current_plane == 1, "the room Z sets the plane")
 	_expect(state.on_tile_world(), "plane 1 is on the tile world")
+
+
+## A plane below 0 is under the ground (11/28/2026). The number -1 is a
+## plane, so it cannot mean "no plane".
+func _a_plane_under_the_ground_is_a_plane() -> void:
+	var lower: int = _Const.TILE_GROUND_PLANE - 1
+
+	_expect(ChunkSet.NO_PLANE < _Const.CHUNK_PLANE_MIN, "no plane has the number of no plane")
+	_expect(WorldState.plane_of_z(_Const.TILE_WORLD_Z + "_p-1") == lower,
+		"the template gives plane -1")
+
+	for plane: int in range(_Const.CHUNK_PLANE_MIN, _Const.CHUNK_PLANE_MAX + 1):
+		_expect(WorldState.plane_of_z(WorldState.plane_z(plane)) == plane,
+			"plane %d reads back from its Z" % plane)
+
+	var state := WorldState.new()
+	var cellar := ChunkFile.blank(0, 0, lower)
+
+	cellar.heights.fill(-32)
+	state.ingest_chunk(_payload(ChunkFile.blank(0, 0)))
+	state.ingest_chunk(_payload(cellar))
+	state.ingest_room_info({"coords": [_HOME.x, _HOME.y, WorldState.plane_z(lower)]})
+
+	_expect(state.current_plane == lower and state.on_tile_world(),
+		"a room under the ground is on the tile world")
+	_expect(state.has_ground(), "the chunk under the ground is ground to stand on")
+	_expect(str(state.planes_held()) == "[-1, 0]", "both planes are held, the lowest first")
+	_expect(state.chunks.plane == lower, "the reads see the plane under the ground")
+	_expect(is_equal_approx(float(state.ground_y(_HOME)),
+		-32.0 * ChunkMeshBuilder.HEIGHT_STEP), "the observer stands at its own heights")
+	_expect(is_equal_approx(float(state.ground_y(_HOME, _Const.TILE_GROUND_PLANE)), 0.0),
+		"plane 0 by its number, from under the ground")
 
 
 func _each_plane_keeps_its_own_chunks() -> void:

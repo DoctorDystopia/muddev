@@ -158,7 +158,7 @@ INVALID_CASES: dict = {
     "wrong_size": _set("size", const.CHUNK_SIZE // 2),
     "chunk_not_pair": _set("chunk", [0]),
     "plane_too_high": _set("plane", const.PLANE_MAX + 1),
-    "plane_negative": _set("plane", -1),
+    "plane_too_low": _set("plane", const.PLANE_MIN - 1),
     "bool_as_int": _set("plane", True),
     "fractional_number": _set("plane", 0.5),
     "floor_names_empty": _set("floor_names", []),

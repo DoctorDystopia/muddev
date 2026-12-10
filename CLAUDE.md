@@ -1031,6 +1031,7 @@ Read the handoff before you continue this work.
 | The sweep of empty tile rooms | `systems/core/tilegrid/sweep.py` |
 | The room Z of each plane, `TilePlane`, and `climb` | `systems/core/tilegrid/planes.py`, `world.py`, `world/tile_travel.py` |
 | Planes in the client, and "Hide roofs" | `godot/world/state/world_state.gd`, `godot/world/terrain/terrain_view.gd` |
+| The planes under the ground (11/28/2026): the lowest plane, the range of the planes, the number for "no plane", the hide rule of a tunnel, and the new chunk of the editor | `PLANE_MIN` in `systems/core/tilegrid/constants.py`, `all_planes` and `is_plane` in `planes.py`, `ChunkSet.NO_PLANE` in `godot/world/terrain/chunk_set.gd`, `TerrainView._plane_shows`, `plane_order` and `lower_chunk` in `godot/addons/blackout_terrain/view/terrain_world.gd` |
 | The water surface | `godot/world/terrain/water_mesh_builder.gd` |
 | The walls, and the scenery of a chunk object | `godot/world/terrain/wall_mesh_builder.gd`, `terrain_view.gd`, `scenery` in `world/object_kinds.py` |
 | The primitives: ladder, stairs, hatch, the top of a flight | `godot/world/terrain/prop_mesh_builder.gd`, `SCENERY_PRIMITIVES` in `systems/core/tilegrid/constants.py` |
@@ -1055,7 +1056,7 @@ Read the handoff before you continue this work.
 | The walk feed (`blackout_walk`), with the run toggle | `systems/interface/statefeed/events.py`, `systems/gameplay/movement/walk.py` |
 | The minimap, and the world map with its feed and `worldmap` | `godot/scenes/minimap/`, `godot/scenes/worldmap/`, `systems/interface/statefeed/worldmap.py`, `world/tile_world_map.py` |
 
-Ten rules:
+Twelve rules:
 
 - **A tile room stores no fact about its tile.** The pool moves a room to
   another tile. Thus, a name, a sign label, or a reference to "the room where
@@ -1102,6 +1103,14 @@ Ten rules:
   constants, because it must read what its server reads. A test must not
   name a row by its literal key. Derive the key from the table, so that a
   rename on the tab breaks no test.
+- **The ground is plane 0, and it is not the lowest plane** (Nick,
+  11/28/2026). The planes run from `PLANE_MIN` (-7) to `PLANE_MAX` (7). A
+  plane below 0 is under the ground, on the same tiles: `chunk_0_0_p-1.json`
+  and the room Z `tile_world_p-1`. A loop over every plane starts at
+  `PLANE_MIN`. A default plane is `GROUND_PLANE`. Thus -1 is a plane, and no
+  code may use -1 for "no plane". Python gives `None`, and GDScript gives
+  `ChunkSet.NO_PLANE`. Under the ground, void is solid earth, and the ground
+  over a tunnel always hides, with "Hide roofs" on or off.
 - **A version of the world is a shelf item, not a git branch** (Nick,
   10/28/2026). `world/versions/<key>/` holds a whole copy of the chunk
   files. A switch replaces the files of `world/chunks/`, and nothing else

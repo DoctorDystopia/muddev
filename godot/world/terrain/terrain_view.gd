@@ -38,6 +38,10 @@ extends Node3D
 ## sees into the room. RS3 calls this rule "Selectively". The client holds
 ## every streamed plane, so the rule needs no server data.
 ##
+## A plane below 0 is under the ground (11/28/2026). The ground of plane 0
+## is the roof of a tunnel on plane -1. There the planes above hide with the
+## setting on or off: see [method _plane_shows].
+##
 ## A hidden plane keeps its shadow (Nick, 10/20/2026). Its meshes cast
 ## [constant GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY]. The
 ## camera does not draw them, and the sun still does. Thus a room keeps the
@@ -68,7 +72,7 @@ extends Node3D
 ##
 ## ## One build for each frame
 ##
-## One chunk mesh costs about 18 ms. Nine chunks on each of eight planes would
+## One chunk mesh costs about 18 ms. Nine chunks on each of fifteen planes would
 ## stop the client for more than one second. Thus [method sync] only queues
 ## the builds, and each frame builds [constant BUILDS_PER_FRAME] of them. The
 ## chunk under the player builds first: its own plane first, then the nearest
@@ -89,6 +93,11 @@ const SCENERY_NODE := "Scenery"
 const PROPS_NODE := "Props"
 
 const _Const := preload("res://autoload/blackout_constants.gd")
+
+## The weights of [method _rank]. One chunk of distance weighs more than any
+## plane gap, and another plane weighs more than any distance in the block.
+const _RANK_DISTANCE := 100
+const _RANK_OTHER_PLANE := 100000
 
 ## The world model, bound by the world pane.
 var _state: WorldState
@@ -202,7 +211,7 @@ func chunk_count() -> int:
 ## True while some plane above the player has a floor that is not void on the
 ## tile of the player. Off the tile world, false.
 func under_roof() -> bool:
-	if _state == null or _state.current_plane < 0:
+	if _state == null or not _state.on_tile_world():
 		return false
 
 	var cell := _state.current_cell
@@ -268,11 +277,14 @@ func _sort_queue() -> void:
 		return a_rank < b_rank)
 
 
+## The build rank of a chunk: the lowest builds first. The plane of the
+## player wins, then the nearest chunk, then the nearest plane. The plane gap
+## is less than [constant _RANK_DISTANCE], so no chunk passes a nearer one.
 static func _rank(key: Vector3i, own: int, home: Vector2i) -> int:
 	var other_plane := 0 if key.z == own else 1
 	var distance := maxi(absi(key.x - home.x), absi(key.y - home.y))
 
-	return other_plane * 1000 + distance * 10 + key.z
+	return other_plane * _RANK_OTHER_PLANE + distance * _RANK_DISTANCE + absi(key.z - own)
 
 
 func _build_next() -> void:
@@ -462,11 +474,23 @@ func _refresh_visibility() -> void:
 
 ## False for a plane above the player while roofs hide and the player is
 ## under a roof. Off the tile world, every plane shows.
+##
+## Under the ground, the setting does not count (11/28/2026). The ground
+## over a tunnel is a roof that hides the player from every camera angle.
+## Thus the planes above a covered player in a tunnel always hide.
 func _plane_shows(plane: int) -> bool:
-	if not _hide_roofs or not _covered:
+	if not _covered:
+		return true
+
+	if not _hide_roofs and not _under_ground():
 		return true
 
 	return plane <= _state.current_plane
+
+
+## True while the player stands on a plane below the ground.
+func _under_ground() -> bool:
+	return _state.on_tile_world() and _state.current_plane < _Const.TILE_GROUND_PLANE
 
 
 ## The shadow setting of a plane: the full draw when it shows, and the shadow

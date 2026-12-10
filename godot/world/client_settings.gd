@@ -305,6 +305,9 @@ const DEFAULT_CTRL_CLICK_SWAPS_RUN := true
 ## A hidden plane keeps its shadow (Nick, 10/20/2026). Thus a room keeps the
 ## light that its roof gives it. [TerrainView] owns the hide.
 ##
+## The setting does not count under the ground (11/28/2026). The ground over
+## a tunnel always hides, or no camera shows the player.
+##
 ## A LOOK, like [constant DEFAULT_SMOOTH_MOVEMENT]. The server sends every
 ## plane either way.
 const DEFAULT_HIDE_ROOFS := true

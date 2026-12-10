@@ -33,6 +33,7 @@ func _ready() -> void:
 	_a_zoom_keeps_the_point_under_the_cursor()
 	_a_pan_stays_inside_the_world()
 	_the_plane_steps_stop_at_the_ends()
+	_the_map_holds_the_planes_under_the_ground()
 	_a_second_open_keeps_the_view()
 	_escape_closes_it()
 	_it_is_a_floating_box_with_a_raised_grip_on_each_edge()
@@ -168,6 +169,33 @@ func _the_plane_steps_stop_at_the_ends() -> void:
 	_view.step_plane(-1)
 	_view.step_plane(-1)
 	_expect(_view.plane() == 0, "down stops at the lowest plane")
+
+
+## A plane below 0 is under the ground (11/28/2026). The map opens on the
+## plane of the player. With no plane, it opens on the ground, not on the
+## lowest tunnel.
+func _the_map_holds_the_planes_under_the_ground() -> void:
+	_fresh()
+	_map.ingest_index({"planes": [0.0, 1.0, -1.0], "labels": [], "chunks": [
+		[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]]})
+	_state.current_plane = ChunkSet.NO_PLANE
+	_view.open()
+
+	_expect(_view.plane() == Const.TILE_GROUND_PLANE,
+		"with no plane of the player, the map opens on the ground")
+
+	_view.step_plane(-1)
+	_expect(_view.plane() == -1, "down goes to the plane under the ground")
+
+	_view.step_plane(-1)
+	_expect(_view.plane() == -1, "and stops at the lowest plane")
+
+	_view.close()
+	_state.ingest_room_info({"coords": [float(HOME.x), float(HOME.y),
+		WorldState.plane_z(-1)]})
+	_view.open()
+
+	_expect(_view.plane() == -1, "a player in a tunnel opens the map on the tunnel")
 
 
 func _a_second_open_keeps_the_view() -> void:

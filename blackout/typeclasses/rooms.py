@@ -673,7 +673,8 @@ class TileRoom(GridTile):
     it, moves it to a new tile from its pool, and frees it. The coordinate
     tags are the same as on an xyzgrid tile, so `room.xyz` and every reader of
     it work unchanged. The Z names the plane (`tilegrid/planes.py`): `WORLD_Z`
-    on the ground, `<WORLD_Z>_p<plane>` above it. It is not a map name.
+    on the ground, `<WORLD_Z>_p<plane>` above it and under it. It is not a
+    map name.
 
     The room stores no name and no description. `get_display_name` and
     `get_display_desc` read them from the chunk file facts of the tile,

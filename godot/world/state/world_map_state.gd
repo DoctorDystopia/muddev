@@ -60,7 +60,7 @@ func ingest(channel: String, payload: Dictionary) -> bool:
 		_Const.CH_WORLD_MAP_CHUNK:
 			var plane := ingest_summary(payload)
 
-			if plane >= 0:
+			if plane != ChunkSet.NO_PLANE:
 				plane_changed.emit(plane)
 
 		_:
@@ -91,13 +91,13 @@ func ingest_index(payload: Dictionary) -> void:
 			_repaint(plane)
 
 
-## Record one summary and paint it. Returns its plane, or -1 for a payload
-## that is not a summary.
+## Record one summary and paint it. Returns its plane. A payload that is not
+## a summary gives [constant ChunkSet.NO_PLANE].
 func ingest_summary(payload: Dictionary) -> int:
 	var chunk: Array = payload.get("chunk", [])
 
 	if chunk.size() != 2:
-		return -1
+		return ChunkSet.NO_PLANE
 
 	var plane := int(payload.get("plane", 0))
 	var coord := Vector2i(int(chunk[0]), int(chunk[1]))

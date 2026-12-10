@@ -834,8 +834,9 @@ func _build_block_strip() -> void:
 		load_requested.emit(_centre(), int(_plane.value)),
 		"Load the block around the chunk. A move saves the old block first."))
 	_pan_buttons(strip)
-	_pair(strip, "Plane", _Fields.spin(_plane, _Const.TILE_GROUND_PLANE,
-		_Const.CHUNK_PLANE_MAX, 1.0, 0.0), "The edited plane. 0 is the ground.")
+	_pair(strip, "Plane", _Fields.spin(_plane, _Const.CHUNK_PLANE_MIN,
+		_Const.CHUNK_PLANE_MAX, 1.0, _Const.TILE_GROUND_PLANE),
+		"The edited plane. 0 is the ground. A plane below 0 is under the ground.")
 	_plane.value_changed.connect(func(value: float) -> void:
 		plane_requested.emit(int(value)))
 	_pair(strip, "Go to tile", _Fields.spin(_go_x, -65536.0, 65536.0, 1.0, 0.0),

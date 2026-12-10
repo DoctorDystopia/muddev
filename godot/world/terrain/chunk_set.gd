@@ -24,6 +24,11 @@ extends RefCounted
 
 const _Const := preload("res://autoload/blackout_constants.gd")
 
+## The number that means "no plane". It is one below the lowest plane, so it
+## is the number of no plane. Since 11/28/2026 a plane can be below 0, and -1
+## is the plane under the ground. Thus no code may use -1 for "no plane".
+const NO_PLANE := _Const.CHUNK_PLANE_MIN - 1
+
 ## The plane of the chunks in this set. A set holds one plane. The terrain
 ## editor holds one set for each plane, and [TerrainEdit] keys each change on
 ## this value (DESIGN-0013 Phase S0).

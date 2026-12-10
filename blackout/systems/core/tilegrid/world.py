@@ -30,9 +30,10 @@ has the interface that `TileWorld` had before planes. Thus, a routine that
 took the world (the tile map, `open_directions`, `tiles_named`) takes a plane
 with no edit.
 
-`TileWorld` holds a plane for every plane number, 0 to PLANE_MAX, with or
-without chunk files. A plane with no chunk file has an empty grid, so every
-tile of it reads as blocked, and a climb to it is refused. Its reads of
+`TileWorld` holds a plane for every plane number, PLANE_MIN to PLANE_MAX,
+with or without chunk files. A plane below 0 is under the ground. A plane
+with no chunk file has an empty grid. Thus, every tile of it reads as
+blocked, and `climb` refuses it. Its reads of
 plane 0 (`grid`, `rooms`, `kinds_at`, and the rest) stay, for the code and
 the tests of one plane.
 
@@ -43,7 +44,7 @@ import os
 
 from . import chunkfile
 from . import constants as const
-from .planes import plane_of_z, plane_z
+from .planes import all_planes, plane_of_z, plane_z
 from .rooms import TileRooms
 
 
@@ -248,7 +249,8 @@ class TilePlane:
 
 class TileWorld:
     """
-    One tile world: a TilePlane for each plane number, 0 to PLANE_MAX.
+    One tile world: a TilePlane for each plane number, PLANE_MIN to
+    PLANE_MAX.
 
     The reads of plane 0 stay on the world itself, for the code that knows
     one plane. A routine that acts for a walker asks for the plane of the
@@ -260,17 +262,17 @@ class TileWorld:
         self.name = world_z
         self._planes = {
             plane: TilePlane(chunk_files, plane, world_z, unpinned)
-            for plane in range(const.GROUND_PLANE, const.PLANE_MAX + 1)
+            for plane in all_planes()
         }
 
     # ── Planes ───────────────────────────────────────────────────────────
 
     def plane(self, plane: int) -> TilePlane:
-        """Return one plane. Raises KeyError for a number past PLANE_MAX."""
+        """Return one plane. Raises KeyError for a number out of the range."""
         return self._planes[plane]
 
     def planes(self) -> list:
-        """Return every plane, plane 0 first."""
+        """Return every plane, the lowest first."""
         return [self._planes[plane] for plane in sorted(self._planes)]
 
     def plane_for_z(self, z):
@@ -293,7 +295,9 @@ class TileWorld:
         Return (cx, cy, plane) of each loaded chunk of every plane in the
         block around the chunk of tile (x, y). The chunks of `first_plane`
         come first, because the ground under a walker is on its own plane.
-        The statefeed streams this list (Phase 7b).
+        Then come the planes nearest to it, so a walker in a tunnel gets the
+        tunnel before the roofs of the city. The statefeed streams this
+        list (Phase 7b).
         """
         found = []
 
@@ -301,7 +305,8 @@ class TileWorld:
             for cx, cy in tile_plane.block_keys(x, y, radius):
                 found.append((cx, cy, tile_plane.plane))
 
-        found.sort(key=lambda key: (key[2] != first_plane, key[2], key[0], key[1]))
+        found.sort(key=lambda key: (abs(key[2] - first_plane), key[2], key[0],
+                                    key[1]))
 
         return found
 

@@ -759,7 +759,7 @@ func _locate_coords(coords: Array) -> Variant:
 	# own plane.
 	var plane := WorldState.plane_of_z(str(coords[2]))
 
-	if plane < 0:
+	if plane == ChunkSet.NO_PLANE:
 		return null
 
 	# Every number in a parsed payload is a float. This converts it where it
@@ -792,8 +792,9 @@ func camera_forward() -> Vector2:
 
 
 ## The point on the drawn ground at the centre of a tile, or null when its
-## chunk is not loaded. A `plane` of -1 means the plane of the observer.
-func _ground_point(cell: Vector2i, plane: int = -1) -> Variant:
+## chunk is not loaded. A `plane` of [constant ChunkSet.NO_PLANE] means the
+## plane of the observer.
+func _ground_point(cell: Vector2i, plane: int = ChunkSet.NO_PLANE) -> Variant:
 	var height: Variant = _state.ground_y(cell, plane)
 
 	if height == null:

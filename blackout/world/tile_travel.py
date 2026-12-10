@@ -15,7 +15,7 @@ Description: How a walker travels on the tile world: one step, a transition,
 
 from systems.core.tilegrid import constants as tile_const
 from systems.core.tilegrid import movement
-from systems.core.tilegrid.planes import plane_of_z
+from systems.core.tilegrid.planes import is_plane, plane_of_z
 from systems.core.tilegrid.world import get_world
 from world import tile_text
 from world.object_kinds import OBJECT_KINDS, climb_landing
@@ -258,7 +258,8 @@ def _climb_way(ways: list, direction: str):
 
 def _landing(tile: tuple, plane: int):
     """Return the TilePlane where a climb to `plane` lands, or None."""
-    if not tile_const.GROUND_PLANE <= plane <= tile_const.PLANE_MAX:
+    # A climb down from the ground lands under it, on plane -1.
+    if not is_plane(plane):
         return None
 
     landing = get_world().plane(plane)

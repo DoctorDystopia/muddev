@@ -13,7 +13,9 @@ extends RefCounted
 ##
 ## **Planes.** Since DESIGN-0011 Phase 7b (09/26/2026), the server streams the
 ## block of every plane. The Z of the room of the observer gives its plane.
-## `tile_world` is plane 0, and `tile_world_p<p>` is plane p. [member chunks]
+## `tile_world` is plane 0, and `tile_world_p<p>` is plane p. A plane below 0
+## is under the ground (11/28/2026): `tile_world_p-1` is plane -1. Thus the
+## number for "no plane" is [constant ChunkSet.NO_PLANE], never -1. [member chunks]
 ## is the set of the plane of the observer. The ground, the pick, the minimap,
 ## and [method tile_action] read that set. [TerrainView] draws every plane.
 ##
@@ -54,10 +56,14 @@ signal walk_changed
 ## tile world, it is the set of plane 0.
 var chunks: ChunkSet:
 	get:
-		return plane_chunks(maxi(current_plane, _Const.TILE_GROUND_PLANE))
+		if current_plane == ChunkSet.NO_PLANE:
+			return plane_chunks(_Const.TILE_GROUND_PLANE)
 
-## The plane of the observer, from the Z of its room. -1 off the tile world.
-var current_plane := -1
+		return plane_chunks(current_plane)
+
+## The plane of the observer, from the Z of its room.
+## [constant ChunkSet.NO_PLANE] off the tile world.
+var current_plane := ChunkSet.NO_PLANE
 
 ## Plane (int) -> the [ChunkSet] of that plane. A plane with no chunk here has
 ## no key.
@@ -158,7 +164,10 @@ func ingest_chunk(payload: Dictionary) -> bool:
 ## set joins the model, so a chunk that lands later goes into it.
 func plane_chunks(plane: int) -> ChunkSet:
 	if not _planes.has(plane):
-		_planes[plane] = ChunkSet.new()
+		var plane_set := ChunkSet.new()
+
+		plane_set.plane = plane
+		_planes[plane] = plane_set
 
 	return _planes[plane]
 
@@ -176,14 +185,15 @@ func planes_held() -> Array[int]:
 	return held
 
 
-## The plane of a room Z, or -1 when the Z is not a plane of the tile world.
-## The twin of `planes.plane_of_z` in Python, from the same generated names.
+## The plane of a room Z. A Z that is no plane of the tile world gives
+## [constant ChunkSet.NO_PLANE]. The twin of `planes.plane_of_z` in Python,
+## from the same generated names.
 static func plane_of_z(z: String) -> int:
-	for plane: int in range(_Const.TILE_GROUND_PLANE, _Const.CHUNK_PLANE_MAX + 1):
+	for plane: int in range(_Const.CHUNK_PLANE_MIN, _Const.CHUNK_PLANE_MAX + 1):
 		if z == plane_z(plane):
 			return plane
 
-	return -1
+	return ChunkSet.NO_PLANE
 
 
 ## The room Z of a plane: the world name for plane 0, else the template.
@@ -246,7 +256,7 @@ func walk_on_current_plane() -> bool:
 
 ## True when the observer stands on the tile world, on any plane.
 func on_tile_world() -> bool:
-	return current_plane >= _Const.TILE_GROUND_PLANE
+	return current_plane != ChunkSet.NO_PLANE
 
 
 ## True when the chunk under the observer is here, so the observer has ground
@@ -257,9 +267,10 @@ func has_ground() -> bool:
 
 ## The height of the drawn ground at the centre of a tile, in world units.
 ## Null when its chunk is not loaded. A guess of zero would stand a figure
-## inside a hill. A `plane` of -1 means the plane of the observer.
-func ground_y(tile: Vector2i, plane: int = -1) -> Variant:
-	var chosen: ChunkSet = chunks if plane < 0 else plane_chunks(plane)
+## inside a hill. A `plane` of [constant ChunkSet.NO_PLANE] means the plane
+## of the observer.
+func ground_y(tile: Vector2i, plane: int = ChunkSet.NO_PLANE) -> Variant:
+	var chosen: ChunkSet = chunks if plane == ChunkSet.NO_PLANE else plane_chunks(plane)
 	var height := chosen.height_at(Vector2(tile))
 
 	if is_nan(height):

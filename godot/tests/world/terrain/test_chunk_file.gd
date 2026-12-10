@@ -88,7 +88,8 @@ func _every_invalid_case_is_refused() -> void:
 	_refuses("chunk_not_pair", func(d: Dictionary) -> void: d["chunk"] = [0])
 	_refuses("plane_too_high", func(d: Dictionary) -> void:
 		d["plane"] = _Const.CHUNK_PLANE_MAX + 1)
-	_refuses("plane_negative", func(d: Dictionary) -> void: d["plane"] = -1)
+	_refuses("plane_too_low", func(d: Dictionary) -> void:
+		d["plane"] = _Const.CHUNK_PLANE_MIN - 1)
 	_refuses("bool_as_int", func(d: Dictionary) -> void: d["plane"] = true)
 	_refuses("fractional_number", func(d: Dictionary) -> void:
 		d["plane"] = 0.5)
@@ -397,6 +398,14 @@ func _the_file_name_follows_the_template() -> void:
 
 	_expect(chunk.file_name() == "chunk_-3_4_p1.json",
 		"the file name is chunk_<cx>_<cy>_p<plane>.json")
+
+	# A plane under the ground keeps its minus sign (11/28/2026).
+	chunk.plane = -1
+
+	_expect(chunk.file_name() == "chunk_-3_4_p-1.json",
+		"the file name of plane -1 is chunk_<cx>_<cy>_p-1.json")
+	_expect(ChunkFile.is_chunk_file_name(chunk.file_name()),
+		"the name of a chunk under the ground is a chunk file name")
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────

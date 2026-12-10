@@ -1607,6 +1607,7 @@ server:
 
 ```bash
 > tiletp 12,4          # jump to a tile (Builder)
+> tiletp 12,4,-1       # the same tile, one plane under the ground
 > goto (12,4)          # walk to a tile
 > goto bank            # walk to a named thing near you
 > goto (12,4) then look

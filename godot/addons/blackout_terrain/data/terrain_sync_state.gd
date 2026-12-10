@@ -21,7 +21,8 @@ const STATE_REMOVED := "removed"
 
 const _STAMP_KEY := "chunks"
 
-const _FILE_NAME_PATTERN := "^chunk_(-?\\d+)_(-?\\d+)_p(\\d+)\\.json$"
+## The plane takes a minus sign, as in `chunkfile._FILE_NAME_RE` in Python.
+const _FILE_NAME_PATTERN := "^chunk_(-?\\d+)_(-?\\d+)_p(-?\\d+)\\.json$"
 
 
 ## The path of the stamp of the game directory.

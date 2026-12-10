@@ -617,6 +617,16 @@ The Z of the room of the player gives its plane: `tile_world` is plane 0, and
 `tile_world_p<p>` is plane p. `WorldState.plane_of_z` is the twin of the
 Python `planes.plane_of_z`, from the same generated names.
 
+- **A plane below 0 is under the ground** (11/28/2026). The planes run from
+  `CHUNK_PLANE_MIN` (-7) to `CHUNK_PLANE_MAX` (7), and `tile_world_p-1` is
+  plane -1. Thus -1 is a plane. The number for "no plane" is
+  `ChunkSet.NO_PLANE`, one below the lowest plane. `WorldState.current_plane`
+  has that number off the tile world.
+- **The ground always hides over a tunnel.** The ground of plane 0 is the
+  roof of a player on plane -1. With "Hide roofs" off, no camera angle
+  shows that player. Thus the planes above a covered player under the
+  ground hide with the setting on or off (`TerrainView._plane_shows`). Under
+  a void tile of the ground, a stairwell, the ground shows.
 - **Each plane draws at its own heights.** A plane-1 chunk stores absolute
   corner heights, so no offset applies.
 - **A void tile has no floor.** `ChunkMeshBuilder` draws no triangle on a
@@ -1718,7 +1728,7 @@ The rules that the editor keeps:
 - **The block is N x N chunks, 4 x 4 unless the author says otherwise**
   (10/21/2026). The **Side** field of the block strip sets N, from 1 to
   `TerrainWorld.BLOCK_SIDE_MAX` (8). The cap bounds the cost of a load and
-  of a redraw: an 8 x 8 block holds 512 chunk views over the eight planes.
+  of a redraw: an 8 x 8 block holds 960 chunks over the fifteen planes.
   The session file keeps the choice, so the scene stores none of it. With an
   even side, the centre chunk is the south-west chunk of the middle four. A
   brush writes a shared corner to every chunk that stores it, so a seam
@@ -1736,6 +1746,13 @@ The rules that the editor keeps:
 - **The block holds every plane** (DESIGN-0013 Phase S0). `TerrainWorld` keeps
   one `ChunkSet` for each plane, and an edit keys on (plane, tile). A change of
   the plane reads no file, saves nothing, and keeps the undo history.
+- **The Plane field goes below 0** (11/28/2026): -7 to 7, and Page Down
+  from the ground edits plane -1. A new chunk under the ground starts from
+  the chunk above it: its heights minus `NEW_PLANE_RISE`, every tile void
+  and Blocked. Under the ground, void is solid earth. Paint a floor to dig
+  a tunnel, and its walls rise to the ground above. Put the foot of the
+  Stairs tool or the Ladder tool on plane -1, and its twin stands on the
+  ground. A flight cuts its stairwell into the ground.
 - **A file that does not read stays out of the block.** The editor never draws
   a blank chunk in its place, so a save cannot overwrite it.
 - **The noise seed is not in the chunk file.** The file stores the baked

@@ -19,7 +19,7 @@ same files, so run `test_chunk_file.tscn` after it.
 
 What the fixtures cover
 -----------------------
-Every feature that a reader can get wrong, in four files:
+Every feature that a reader can get wrong, in five files:
 
 | File | Covers |
 |---|---|
@@ -27,9 +27,11 @@ Every feature that a reader can get wrong, in four files:
 | chunk_0_2_p0.json | The east neighbour of the first. Its west edge corners equal the first's east edge, so the seam matches |
 | chunk_0_0_p1.json | Plane 1, one floor, one area, no objects |
 | chunk_3_-2_p0.json | Format 2. Three wall styles, and the default style is not first. Some tiles have a style and no wall bit. Two item spawns: one with each spawn key and a look, and one with no quantity |
+| chunk_0_0_p-1.json | Plane -1, under the ground (11/28/2026). One floor, one area, one ladder. A reader that drops the sign of the plane fails |
 
 The first three are format 1. Their text and their digests did not change
-with format 2, which proves that a format 1 file reads as before.
+with format 2, which proves that a format 1 file reads as before. They did
+not change with the planes under the ground either.
 """
 
 import json
@@ -92,6 +94,12 @@ _WEST_CHUNK = (-1, 2)
 _EAST_CHUNK = (0, 2)
 _UPPER_CHUNK = (0, 0)
 _UPPER_PLANE = 1
+
+# The chunk under the ground has the coordinates of the upper chunk, so the
+# two file names differ only in the sign of the plane.
+_LOWER_CHUNK = (0, 0)
+_LOWER_PLANE = -1
+_LOWER_HEIGHT = -32
 
 # The format 2 fixture has no neighbour, so it adds no seam. Its own seed
 # keeps the random grids of the first three fixtures as they were.
@@ -170,6 +178,22 @@ def _upper_chunk() -> chunkfile.ChunkFile:
         objects=[])
 
 
+def _lower_chunk() -> chunkfile.ChunkFile:
+    """A chunk of plane -1: flat, below the ground, with one ladder up."""
+    size = const.CHUNK_SIZE
+    side = const.CORNERS_PER_SIDE
+
+    return chunkfile.ChunkFile(
+        cx=_LOWER_CHUNK[0], cy=_LOWER_CHUNK[1], plane=_LOWER_PLANE,
+        floor_names=["concrete"],
+        area_names=["oasis"],
+        heights=[_LOWER_HEIGHT] * (side * side),
+        floors=[0] * (size * size),
+        flags=[const.FLAG_NONE] * (size * size),
+        areas=[0] * (size * size),
+        objects=[chunkfile.ChunkObject("ladder_up", 4, 9, 0)])
+
+
 def _styled_chunk() -> chunkfile.ChunkFile:
     """A chunk of format 2: a wall style on every tile, from three names."""
     rng = random.Random(_STYLED_SEED)
@@ -202,7 +226,7 @@ def build_fixtures() -> list:
     west = _west_chunk(rng)
     east = _east_chunk(rng, west)
 
-    return [west, east, _upper_chunk(), _styled_chunk()]
+    return [west, east, _upper_chunk(), _styled_chunk(), _lower_chunk()]
 
 
 def digests(chunk_files: list) -> dict:

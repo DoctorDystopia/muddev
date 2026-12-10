@@ -45,6 +45,7 @@ func _ready() -> void:
 	_a_player_outside_sees_the_roof()
 	_walking_under_a_roof_hides_it()
 	_a_hidden_roof_keeps_its_shadow()
+	_the_ground_always_hides_over_a_tunnel()
 	_a_climb_shows_the_plane_it_reaches()
 	_the_chunk_under_the_player_builds_first()
 	_a_chunk_with_walls_gets_a_walls_layer()
@@ -257,6 +258,50 @@ func _a_hidden_roof_keeps_its_shadow() -> void:
 		"with Hide roofs off, the plane draws in full again")
 	view.queue_free()
 	resolver.free()
+
+
+## A plane below 0 is under the ground (11/28/2026). The ground over a
+## tunnel hides with "Hide roofs" on or off, or no camera shows the player.
+## Under an open stairwell, a void tile of the ground, the ground shows.
+func _the_ground_always_hides_over_a_tunnel() -> void:
+	var fixture := _bound()
+	var state: WorldState = fixture[0]
+	var view: TerrainView = fixture[1]
+	var lower: int = _Const.TILE_GROUND_PLANE - 1
+	var lower_z := WorldState.plane_z(lower)
+	var well := Vector2i(20, 20)
+	var ground := ChunkFile.blank(0, 0)
+
+	ground.floor_names.append(_Const.TILE_VOID_FLOOR)
+	ground.floors[well.y * _Const.CHUNK_SIZE + well.x] = 1
+	state.ingest(_Const.CH_ROOM_INFO, {"coords": [5.0, 5.0, lower_z]})
+	state.ingest(_Const.CH_TILE_CHUNK, _payload(ground))
+	state.ingest(_Const.CH_TILE_CHUNK, _payload(ChunkFile.blank(0, 0, lower)))
+	view.flush()
+
+	var tunnel := view.chunk_node(Vector2i.ZERO, lower)
+	var surface := view.chunk_node(Vector2i.ZERO, _Const.TILE_GROUND_PLANE)
+
+	_expect(view.under_roof(), "the ground is the roof of a tunnel")
+	_expect(_drawn(tunnel), "the plane under the ground shows")
+	_expect(_shadow_only(surface), "the ground over the player casts its shadow only")
+
+	view.set_hide_roofs(false)
+
+	_expect(_shadow_only(surface),
+		"with Hide roofs off, the ground over a tunnel still hides")
+
+	state.ingest(_Const.CH_ROOM_INFO, {"coords": [float(well.x), float(well.y), lower_z]})
+
+	_expect(not view.under_roof(), "a player under a void tile of the ground is in the open")
+	_expect(_drawn(surface), "and the ground shows around the stairwell")
+
+	view.set_hide_roofs(true)
+	state.ingest(_Const.CH_ROOM_INFO, {"coords": [5.0, 5.0, _Const.TILE_WORLD_Z]})
+
+	_expect(_drawn(tunnel) and _drawn(surface),
+		"a player on the ground draws the plane under it too")
+	view.queue_free()
 
 
 ## A plane-1 chunk of void and Blocked, with one roof tile at `tile`.

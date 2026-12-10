@@ -424,6 +424,7 @@ _TILE_GRID_EXPORTS: tuple = (
     ("CHUNK_FORMAT_PLAIN_WALLS", tile_const.CHUNK_FORMAT_PLAIN_WALLS),
     ("CHUNK_SIZE", tile_const.CHUNK_SIZE),
     ("CHUNK_CORNERS_PER_SIDE", tile_const.CORNERS_PER_SIDE),
+    ("CHUNK_PLANE_MIN", tile_const.PLANE_MIN),
     ("CHUNK_PLANE_MAX", tile_const.PLANE_MAX),
     ("CHUNK_HEIGHT_MIN", tile_const.HEIGHT_MIN),
     ("CHUNK_HEIGHT_MAX", tile_const.HEIGHT_MAX),

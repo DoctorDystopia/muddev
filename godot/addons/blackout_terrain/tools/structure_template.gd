@@ -67,6 +67,10 @@ const SIDE_MAX: int = _Const.CHUNK_SIZE * TerrainWorld.BLOCK_SIDE_MAX
 ## The largest relative height: the full range of a corner.
 const RELATIVE_HEIGHT_MAX: int = _Const.CHUNK_HEIGHT_MAX - _Const.CHUNK_HEIGHT_MIN
 
+## The largest relative plane: a template that starts on the lowest plane
+## and ends on the highest one.
+const RELATIVE_PLANE_MAX: int = _Const.CHUNK_PLANE_MAX - _Const.CHUNK_PLANE_MIN
+
 ## Where the templates live, from the Godot project root, as for the chunk
 ## files.
 
@@ -447,7 +451,7 @@ func _read_layer(value: Variant, index: int) -> Layer:
 		_fail("planes[%d] keys wrong: %s" % [index, str(keys)])
 		return layer
 
-	layer.plane = _int_in(value["plane"], 0, _Const.CHUNK_PLANE_MAX, "plane")
+	layer.plane = _int_in(value["plane"], 0, RELATIVE_PLANE_MAX, "plane")
 	layer.cover = _grid(value["cover"], size, 0, 1, "cover")
 	layer.heights = _grid(value["heights"], size + Vector2i.ONE, -RELATIVE_HEIGHT_MAX,
 		RELATIVE_HEIGHT_MAX, "heights")

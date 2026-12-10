@@ -359,7 +359,7 @@ a room.
 | floor type | the named ground on a tile, for example `sand`. A row of `world/tables/floor_types.json` | ground type, underlay, terrain |
 | walk flag | a bit that limits movement on a tile or across an edge | collision flag, blocker |
 | area | a named part of the world, a row of `world/tables/areas.json`. The client picks fog and light by area | zone, biome, region |
-| plane | one level in a stack, for example a second floor | floor, level, layer, storey |
+| plane | one level in a stack, for example a second floor. Plane 0 is the ground. A plane below 0 is under the ground, on the same tiles (11/28/2026) | floor, level, layer, storey, basement level |
 | tile room | a `TileRoom`: the Evennia room at a tile of the tile grid, which exists only while something stands there | sparse room, grid room |
 | pool | the empty tile rooms that wait for the next step (`TileRooms`) | cache, free list |
 | parity test | the pair of tests, one in Python and one in GDScript, that hold the two chunk file readers to the same answers | cross-check, sync test |
@@ -392,8 +392,8 @@ a room.
 | foot | the tile of the way up of a flight. A walker stands on it to climb | base, bottom tile, stair start |
 | landing | the tile where a climb puts the walker. For a flight, the tile past the top step, where its twin stands | arrival, top tile, exit tile |
 | stairwell | the void tiles on the plane above a flight, so the floor above does not cover the steps. A wall under a stairwell tile rises to the plane above, and a wall on one is legal | stair hole, opening, shaft |
-| void | the floor type `void`: a tile with no floor, on plane 1 and up. It is always Blocked, and the client draws no ground on it | hole, gap, empty tile |
-| hide roofs | the client setting that hides every plane above the plane of the player while the player is under a roof | roof toggle, x-ray |
+| void | the floor type `void`: a tile with no floor. Above the ground it is air. Under the ground it is solid earth. On the ground it is the stairwell of a flight from the plane below. It is always Blocked, and the client draws no ground on it | hole, gap, empty tile |
+| hide roofs | the client setting that hides every plane above the plane of the player while the player is under a roof. Under the ground, the planes above a covered player hide with the setting on or off | roof toggle, x-ray |
 | content check | one rule of `world/tile_checks.py` over the chunk files of a world, for example "a transition lands on an open tile". The terrain editor runs the same rules as "Check world" | validation, world lint, world test |
 | finding | one content check that fails, at one tile | error, issue, violation |
 | wall | a walk flag on one edge of a tile. No step and no shot crosses that edge. The client draws a slab on the edge (`WallMeshBuilder`) | fence, barrier, edge block |

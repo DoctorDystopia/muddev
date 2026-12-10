@@ -307,7 +307,7 @@ func _read_header(data: Dictionary) -> int:
 
 	cx = _as_int(chunk[0], "chunk x")
 	cy = _as_int(chunk[1], "chunk y")
-	plane = _int_in(data["plane"], 0, _Const.CHUNK_PLANE_MAX, "plane")
+	plane = _int_in(data["plane"], _Const.CHUNK_PLANE_MIN, _Const.CHUNK_PLANE_MAX, "plane")
 
 	return version
 

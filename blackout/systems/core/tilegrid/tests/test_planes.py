@@ -10,7 +10,8 @@ import unittest
 
 from systems.core.tilegrid import chunkfile
 from systems.core.tilegrid import constants as const
-from systems.core.tilegrid.planes import plane_of_z, plane_z
+from systems.core.tilegrid.planes import (all_planes, is_plane, plane_of_z,
+                                          plane_z)
 from systems.core.tilegrid.world import TileWorld
 
 
@@ -56,7 +57,7 @@ class PlaneZTests(unittest.TestCase):
     def test_every_plane_has_its_own_z_and_reads_back(self):
         seen = set()
 
-        for plane in range(const.GROUND_PLANE, const.PLANE_MAX + 1):
+        for plane in all_planes():
             with self.subTest(plane=plane):
                 z = plane_z(plane)
 
@@ -64,16 +65,34 @@ class PlaneZTests(unittest.TestCase):
                 self.assertEqual(plane_of_z(z), plane)
                 seen.add(z)
 
+    def test_the_planes_run_from_under_the_ground_to_the_top(self):
+        # The ground is a plane of the range, and it is not the lowest one.
+        planes = list(all_planes())
+
+        self.assertEqual(planes[0], const.PLANE_MIN)
+        self.assertEqual(planes[-1], const.PLANE_MAX)
+        self.assertIn(const.GROUND_PLANE, planes)
+        self.assertLess(const.PLANE_MIN, const.GROUND_PLANE)
+
+    def test_only_a_number_of_the_range_is_a_plane(self):
+        for plane in all_planes():
+            with self.subTest(plane=plane):
+                self.assertTrue(is_plane(plane))
+
+        self.assertFalse(is_plane(const.PLANE_MIN - 1))
+        self.assertFalse(is_plane(const.PLANE_MAX + 1))
+
     def test_a_pool_z_is_on_no_plane(self):
-        for plane in range(const.GROUND_PLANE, const.PLANE_MAX + 1):
+        for plane in all_planes():
             with self.subTest(plane=plane):
                 pool = plane_z(plane) + const.POOL_Z_SUFFIX
 
                 self.assertIsNone(plane_of_z(pool))
 
     def test_a_z_of_no_plane_reads_none(self):
-        for z in (None, "", "oasis", const.WORLD_Z + "_p",
-                  plane_z(const.PLANE_MAX) + "0"):
+        for z in (None, "", "oasis", 7, ["oasis"], const.WORLD_Z + "_p",
+                  const.WORLD_Z + "_p-", plane_z(const.PLANE_MAX) + "0",
+                  plane_z(const.PLANE_MIN) + "0"):
             with self.subTest(z=z):
                 self.assertIsNone(plane_of_z(z))
 
@@ -88,8 +107,31 @@ class TwoPlaneWorldTests(unittest.TestCase):
     def test_the_world_has_a_plane_for_every_number(self):
         numbers = [plane.plane for plane in self.world.planes()]
 
-        self.assertEqual(numbers,
-                         list(range(const.GROUND_PLANE, const.PLANE_MAX + 1)))
+        self.assertEqual(numbers, list(all_planes()))
+
+    def test_a_plane_under_the_ground_reads_its_own_chunk_file(self):
+        lower = const.GROUND_PLANE - 1
+        placed = [chunkfile.ChunkObject(_KIND, *_UPSTAIRS)]
+        world = TileWorld([_chunk(const.GROUND_PLANE),
+                           _chunk(lower, [_UPSTAIRS], placed)])
+        cellar = world.plane(lower)
+
+        self.assertTrue(cellar.has_chunks())
+        self.assertEqual(cellar.grid.flags_at(*_UPSTAIRS), const.FLAG_NONE)
+        self.assertEqual(cellar.kinds_at(*_UPSTAIRS), [_KIND])
+        self.assertEqual(world.kinds_at(*_UPSTAIRS), [])
+        self.assertIs(world.plane_for_z(plane_z(lower)), cellar)
+
+    def test_the_block_lists_the_planes_nearest_to_the_walker_first(self):
+        lower = const.GROUND_PLANE - 1
+        world = TileWorld([_chunk(const.GROUND_PLANE), _chunk(_UPPER),
+                           _chunk(lower)])
+
+        from_cellar = [key[2] for key in world.block_chunks(0, 0, lower)]
+        from_ground = [key[2] for key in world.block_chunks(0, 0)]
+
+        self.assertEqual(from_cellar, [lower, const.GROUND_PLANE, _UPPER])
+        self.assertEqual(from_ground, [const.GROUND_PLANE, lower, _UPPER])
 
     def test_each_plane_reads_its_own_chunk_file(self):
         upper = self.world.plane(_UPPER)

@@ -38,7 +38,7 @@ func plane_span() -> Vector2i:
 		return Vector2i.ZERO
 
 	var low: int = _Const.CHUNK_PLANE_MAX
-	var high: int = _Const.TILE_GROUND_PLANE
+	var high: int = _Const.CHUNK_PLANE_MIN
 
 	for at: Vector3i in keys:
 		low = mini(low, at.z)
