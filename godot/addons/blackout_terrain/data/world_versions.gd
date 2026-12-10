@@ -34,6 +34,9 @@ const FORMAT_KEY := "format"
 const NOTE_KEY := "note"
 const SAVED_KEY := "saved"
 
+## The key of the difference count on a row of [method list_with_differences].
+const DIFFER_KEY := "differ"
+
 ## The shelf, as an OS path. The default is the shelf of this repo.
 var shelf := ""
 
@@ -202,6 +205,48 @@ func differences(key: String) -> Array:
 func current_key() -> String:
 	for row: Dictionary in list():
 		if differences(row["key"]).is_empty():
+			return row["key"]
+
+	return ""
+
+
+## The rows of [method list], each with [constant DIFFER_KEY]. The count
+## is the number of chunk files that differ between the world and the
+## version. A file that one side lacks counts too. The world gets one digest pass for all
+## the versions (12/09/2026).
+func list_with_differences() -> Array[Dictionary]:
+	var world := digests(chunks)
+	var rows := list()
+
+	for row: Dictionary in rows:
+		var version := digests(path_of(row["key"]))
+
+		row[DIFFER_KEY] = count_differences(world, version)
+
+	return rows
+
+
+## The number of file names whose digests differ between `world` and
+## `version`, two maps of [method digests].
+static func count_differences(world: Dictionary, version: Dictionary) -> int:
+	var count := 0
+
+	for file_name: String in world:
+		if world[file_name] != version.get(file_name, ""):
+			count += 1
+
+	for file_name: String in version:
+		if not world.has(file_name):
+			count += 1
+
+	return count
+
+
+## The key of the first row of [method list_with_differences] with no
+## difference, or "". It names the same version as [method current_key].
+static func current_of(rows: Array[Dictionary]) -> String:
+	for row: Dictionary in rows:
+		if row[DIFFER_KEY] == 0:
 			return row["key"]
 
 	return ""

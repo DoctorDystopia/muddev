@@ -176,6 +176,7 @@ var persist := true:
 		persist = on
 		_build.persist = on
 		_look.persist = on
+		_versions.persist = on
 
 var _tabs := TabContainer.new()
 var _page: VBoxContainer
@@ -500,8 +501,8 @@ func versions_panel() -> Control:
 
 
 ## Fill the list of the Versions tab from `versions`, the rows of
-## [method WorldVersions.list], with `current` marked. The selection
-## follows `select`, when it is not empty.
+## [method WorldVersions.list_with_differences], with `current` marked.
+## The selection follows `select`, when it is not empty.
 func refresh_versions(versions: Array[Dictionary], current: String, select := "") -> void:
 	_versions.refresh(versions, current, select)
 

@@ -1510,7 +1510,10 @@ func _connect_versions_panel() -> void:
 ## Fill the list of the Versions tab again, with the current version
 ## marked. The selection follows `select`.
 func _refresh_versions(select := "") -> void:
-	_dock.refresh_versions(_shelf.list(), _shelf.current_key(), select)
+	var rows := _shelf.list_with_differences()
+	var current := WorldVersions.current_of(rows)
+
+	_dock.refresh_versions(rows, current, select)
 
 
 func _version_problem(problem: String) -> void:

@@ -23,7 +23,9 @@ The **Versions** tab of the terrain editor needs no terminal.
    The unsaved chunks of the block save first.
 3. Edit the world. Save it as a second version.
 4. Select a version, and click **Switch to version**. The block reads
-   again. A star marks the version that the world is now.
+   again. A star marks the version that the world is now. The **Sort**
+   list puts the newest version first, the oldest first, or the closest
+   to the world first. It can also sort by key.
 5. Stop the server, run `scripts/sync_tile_objects.py --apply` from
    `blackout/`, and start the server. The database then holds the version.
 

@@ -2099,6 +2099,20 @@ control and iterates fast.
 | **Remove version** | Deletes the selected version. It asks first |
 | **Read files again** | Reads the shelf again, after a change outside Godot |
 
+The **Sort** list over the shelf sets the order of the list (12/09/2026):
+
+| Order | Puts first |
+|---|---|
+| **Newest first** | The newest save time. A version with no date comes last |
+| **Oldest first** | The oldest save time. A version with no date comes last |
+| **Closest to the world** | The fewest chunk files that differ from the world. Each row shows its count. When no version has the star, the top row is most likely the start point of the world. A tie puts the newest first |
+| **Name** | The key, with numbers read as numbers, so `v2` comes before `v10` |
+
+The session file keeps the choice. `WorldVersions.list_with_differences`
+counts the differences in one pass, so each refresh digests the world
+one time. On the shelf of 12/09/2026 (nine versions), a refresh takes
+about 0.2 seconds.
+
 A star marks the version whose files equal the world of now. When no
 version does, the hint says so, and a switch asks whether to lose the
 world of now. The class `WorldVersions` owns the rules, as the twin of

@@ -23,8 +23,13 @@ extends Node
 ##    row that a version names ([TableEdits]).
 ## 8. The form of the Versions tab marks the current version and sends the
 ##    key of the field.
+## 9. The Sort list orders the rows by date, by difference count, or by
+##    key. The selection stays. The session file keeps the choice.
+## 10. One pass counts the differences of each version, as
+##    [method WorldVersions.differences] finds them.
 
 const _Const := preload("res://autoload/blackout_constants.gd")
+const _Session := preload("res://addons/blackout_terrain/data/terrain_session.gd")
 const _VersionsPanel := preload("res://addons/blackout_terrain/panels/versions_panel.gd")
 
 var _failures := 0
@@ -43,6 +48,8 @@ func _ready() -> void:
 	_a_hand_made_version_and_a_bad_meta_file()
 	_a_table_change_reaches_a_version()
 	_the_form_marks_the_current_version()
+	_the_sort_list_orders_the_rows()
+	_one_pass_counts_the_differences()
 	_drop_scratch()
 
 	if _failures > 0:
@@ -66,6 +73,8 @@ func _make_scratch() -> void:
 	_root = ProjectSettings.globalize_path("user://world_versions_test_%d" % Time.get_ticks_usec())
 	_chunks = _root.path_join("chunks")
 	_shelf = _root.path_join("versions")
+	# Each panel reads the session file in _init. The scratch file starts empty.
+	_Session.path = _root.path_join("session.cfg")
 	DirAccess.make_dir_recursive_absolute(_chunks)
 	_write_blank(0, 0)
 	_write_blank(1, 0)
@@ -303,6 +312,100 @@ func _the_form_marks_the_current_version() -> void:
 	_press(panel, "Switch to version")
 	_expect(sent[-1] == ["switch", ""], "Switch with no selection sends an empty key")
 	panel.queue_free()
+
+
+# ─── 9: the order of the list ───────────────────────────────────────────────
+
+func _the_sort_list_orders_the_rows() -> void:
+	var rows: Array[Dictionary] = [_row("market_v10", "2026-11-02T08:00:00Z", 3),
+		_row("hand_copy", "", 0), _row("market_v2", "2026-11-03T08:00:00Z", 3),
+		_row("alley", "2026-10-30T08:00:00Z", 1)]
+	var newest := ["market_v2", "market_v10", "alley", "hand_copy"]
+	var oldest := ["alley", "market_v10", "market_v2", "hand_copy"]
+	var closest := ["hand_copy", "alley", "market_v2", "market_v10"]
+	var by_name := ["alley", "hand_copy", "market_v2", "market_v10"]
+
+	_expect(_keys_of(_VersionsPanel.sorted(rows, _VersionsPanel.SORT_NEWEST)) == newest,
+		"newest first, with no date last")
+	_expect(_keys_of(_VersionsPanel.sorted(rows, _VersionsPanel.SORT_OLDEST)) == oldest,
+		"oldest first, with no date last")
+	_expect(_keys_of(_VersionsPanel.sorted(rows, _VersionsPanel.SORT_CLOSEST)) == closest,
+		"closest first, with the newest first on a tie")
+	_expect(_keys_of(_VersionsPanel.sorted(rows, _VersionsPanel.SORT_NAME)) == by_name,
+		"by name, with v2 before v10")
+
+	var panel := _VersionsPanel.new()
+
+	add_child(panel)
+	panel.refresh(rows, "hand_copy", "alley")
+	_expect(panel.sort_key() == _VersionsPanel.SORT_NEWEST, "newest first with no session file")
+	_expect(panel.row_keys() == newest, "the list starts newest first: %s" % [panel.row_keys()])
+	_expect(not panel.row_text("alley").contains("differ"), "a date order shows no count")
+	_pick_sort(panel, "Closest to the world")
+	_expect(panel.row_keys() == closest, "the Sort list sorts again: %s" % [panel.row_keys()])
+	_expect(panel.row_text("alley").contains("1 file differs"), "the Closest order shows the count")
+	_expect(panel.row_text("market_v2").contains("3 files differ"), "a count above one")
+	_expect(panel.selected_key() == "alley", "the selection stays")
+	_pick_sort(panel, "Name")
+	_expect(panel.row_keys() == by_name, "the Name order: %s" % [panel.row_keys()])
+	panel.queue_free()
+
+	var next := _VersionsPanel.new()
+
+	_expect(next.sort_key() == _VersionsPanel.SORT_NAME, "the session file keeps the order")
+	next.free()
+
+
+func _row(key: String, saved: String, differ: int) -> Dictionary:
+	return {"key": key, "note": "", "saved": saved, "chunks": 1, "problem": "",
+		WorldVersions.DIFFER_KEY: differ}
+
+
+# ─── 10: the difference count ───────────────────────────────────────────────
+
+## The world differs from `plain` after case 8. A second save makes a
+## version that equals the world.
+func _one_pass_counts_the_differences() -> void:
+	var store := _store()
+
+	_expect(store.save("now", "", false)["problem"].is_empty(), "a save of the world")
+	_write_blank(2, 0)
+
+	var rows := store.list_with_differences()
+
+	for row: Dictionary in rows:
+		var found := store.differences(row["key"]).size()
+
+		_expect(row[WorldVersions.DIFFER_KEY] == found, "%s counts %d, not %d" % [
+			row["key"], found, row[WorldVersions.DIFFER_KEY]])
+
+	_expect(WorldVersions.current_of(rows) == store.current_key(), "no version is current")
+
+	DirAccess.remove_absolute(_chunks.path_join(ChunkFile.blank(2, 0).file_name()))
+	rows = store.list_with_differences()
+	_expect(WorldVersions.current_of(rows) == "now", "the saved world is current again")
+	_expect(store.current_key() == "now", "and current_key agrees")
+
+
+func _keys_of(rows: Array[Dictionary]) -> Array:
+	var keys := []
+
+	for row: Dictionary in rows:
+		keys.append(row["key"])
+
+	return keys
+
+
+## Pick the row of the Sort list of `panel` with the text `text`.
+func _pick_sort(panel: Control, text: String) -> void:
+	for list: Node in panel.find_children("*", "OptionButton", true, false):
+		for index: int in list.item_count:
+			if list.get_item_text(index) == text:
+				list.select(index)
+				list.item_selected.emit(index)
+				return
+
+	_expect(false, "no sort %s" % text)
 
 
 ## Press the button of `panel` with the text `text`.
