@@ -32,6 +32,20 @@ extends RefCounted
 ## end wall under a gable roof thus fills itself, with no data. A top under
 ## the ground of its own wall stays [constant MIN_HEIGHT] over it.
 ##
+## Under a floor, the top face of a wall lies in the plane of that floor. The
+## depth test then gave each pixel to one face or the other. Thus the wall
+## top flickered through the ground over a tunnel and through the edge of a
+## roof (12/18/2026).
+##
+## Now each vertex of a wall under a floor carries the depth yield of
+## [TerrainMaterial], and the floor wins every pixel. All five faces yield,
+## not the top alone. A uniform yield keeps the depth order of the faces of
+## the walls. With the top alone, the end face at each joint of two walls
+## showed through as a dot. The geometry stays where it is.
+##
+## The inner corners of the top also stay under the floor. Thus a floor that
+## dips toward the middle of its tile hides the whole wall.
+##
 ## A stairwell tile counts as a floor here (Nick, 10/16/2026). The Stairs
 ## tool makes the tiles over a flight void, so the floor above does not
 ## cover the steps. A wall beside the steps still rises to the plane above,
@@ -85,6 +99,7 @@ class _Surface:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var lamp := PackedFloat32Array()
+	var yields := PackedFloat32Array()
 
 
 ## The wall mesh of one chunk. A chunk with no wall gives a mesh with no
@@ -122,8 +137,8 @@ static func build(chunk: ChunkFile, above: ChunkFile = null,
 
 	var mesh := ArrayMesh.new()
 
-	TerrainMaterial.add_surface(mesh,
-		TerrainMaterial.arrays_of(out.vertices, out.normals, out.colors, out.lamp))
+	TerrainMaterial.add_surface(mesh, TerrainMaterial.arrays_of(out.vertices, out.normals,
+		out.colors, out.lamp, out.yields))
 
 	return mesh
 
@@ -173,8 +188,9 @@ static func _stairwell(chunk: ChunkFile, above: ChunkFile) -> Dictionary:
 
 ## Add the five faces of one slab: two sides, two ends, and the top. `wall`
 ## is a row of [constant _WALLS]. `ceiling` is the chunk above when its tile
-## has a floor, else null. `style` is the wall style of the tile. `lights`
-## is the lamps that reach the tile.
+## has a floor or a stairwell, else null. `style` is the wall style of the
+## tile. `lights` is the lamps that reach the tile. Under a floor, each face
+## yields its depth to that floor.
 static func _add_wall(chunk: ChunkFile, ceiling: ChunkFile, tile: Vector2i,
 		wall: Array, height: float, style: String, lights: Array,
 		out: _Surface) -> void:
@@ -188,20 +204,30 @@ static func _add_wall(chunk: ChunkFile, ceiling: ChunkFile, tile: Vector2i,
 	var inward := Vector3(centre.x - middle.x, 0.0, centre.z - middle.z).normalized()
 	var inner_a := outer_a + inward * THICKNESS
 	var inner_b := outer_b + inward * THICKNESS
-	var up_a := Vector3.UP * _rise(ceiling, start, outer_a.y, height)
-	var up_b := Vector3.UP * _rise(ceiling, end, outer_b.y, height)
-	var core := (outer_a + inner_b) * 0.5 + (up_a + up_b) * 0.25
+	var roofed := _has_floor(ceiling, tile.y * _Const.CHUNK_SIZE + tile.x)
+	var roof := ceiling if roofed else null
+	var reach := Vector2(inward.x, -inward.z) * THICKNESS / ChunkMeshBuilder.TILE_SIZE
+	var rise_a := _rise(ceiling, start, outer_a.y, height)
+	var rise_b := _rise(ceiling, end, outer_b.y, height)
+	var top_oa := outer_a + Vector3.UP * rise_a
+	var top_ob := outer_b + Vector3.UP * rise_b
+	var top_ia := inner_a + Vector3.UP * _inner_rise(roof, Vector2(start) + reach,
+		outer_a.y, rise_a)
+	var top_ib := inner_b + Vector3.UP * _inner_rise(roof, Vector2(end) + reach,
+		outer_b.y, rise_b)
+	var give := TerrainMaterial.YIELD if roofed else 0.0
+	var core := (outer_a + outer_b + inner_a + inner_b
+		+ top_oa + top_ob + top_ia + top_ib) / 8.0
 	var amount := ChunkMeshBuilder.hash_unit(chunk.cx * _Const.CHUNK_SIZE + tile.x,
 		chunk.cy * _Const.CHUNK_SIZE + tile.y, _SALT_SHADE) * 2.0 - 1.0
 	var side := FloorPalette.shade(WallPalette.side_color(style), amount)
 	var top := FloorPalette.shade(WallPalette.top_color(style), amount)
 
-	_add_quad([outer_a, outer_b, outer_b + up_b, outer_a + up_a], core, side, lights, out)
-	_add_quad([inner_a, inner_b, inner_b + up_b, inner_a + up_a], core, side, lights, out)
-	_add_quad([outer_a, inner_a, inner_a + up_a, outer_a + up_a], core, side, lights, out)
-	_add_quad([outer_b, inner_b, inner_b + up_b, outer_b + up_b], core, side, lights, out)
-	_add_quad([outer_a + up_a, outer_b + up_b, inner_b + up_b, inner_a + up_a],
-		core, top, lights, out)
+	_add_quad([outer_a, outer_b, top_ob, top_oa], core, side, lights, out, give)
+	_add_quad([inner_a, inner_b, top_ib, top_ia], core, side, lights, out, give)
+	_add_quad([outer_a, inner_a, top_ia, top_oa], core, side, lights, out, give)
+	_add_quad([outer_b, inner_b, top_ib, top_ob], core, side, lights, out, give)
+	_add_quad([top_oa, top_ob, top_ib, top_ia], core, top, lights, out, give)
 
 
 ## How far one end of a wall rises over its sunk base `base_y`, in world
@@ -218,6 +244,24 @@ static func _rise(ceiling: ChunkFile, corner: Vector2i,
 	return maxf(top_y, ground_y + MIN_HEIGHT) - base_y
 
 
+## How far one inner top corner of a wall rises over its sunk base `base_y`,
+## in world units. `roof` is the chunk above when its tile has a floor, else
+## null. `point` is the inner corner in local corner coordinates, as
+## [method ChunkMeshBuilder.surface_height] reads them. `rise` is the rise
+## of the outer corner at the same end. Under a floor, the inner corner
+## takes the lower of `rise` and the floor over the corner. Thus a floor
+## that slopes down toward the middle of its tile still covers the top.
+static func _inner_rise(roof: ChunkFile, point: Vector2, base_y: float,
+		rise: float) -> float:
+	if roof == null:
+		return rise
+
+	var floor_y := ChunkMeshBuilder.surface_height(roof, point.x, point.y) \
+		* ChunkMeshBuilder.HEIGHT_STEP
+
+	return minf(rise, maxf(floor_y - base_y, SINK + MIN_HEIGHT))
+
+
 ## The world point of the centre of a local tile, at height `y`.
 static func _tile_centre(chunk: ChunkFile, tile: Vector2i, y: float) -> Vector3:
 	var world_x := chunk.cx * _Const.CHUNK_SIZE + tile.x
@@ -228,18 +272,20 @@ static func _tile_centre(chunk: ChunkFile, tile: Vector2i, y: float) -> Vector3:
 
 
 ## Add a quad of four corners in ring order as two triangles, each with its
-## front away from `core`, the middle of the slab.
+## front away from `core`, the middle of the slab. `give` is the depth yield
+## of its corners ([TerrainMaterial]).
 static func _add_quad(ring: Array, core: Vector3, color: Color, lights: Array,
-		out: _Surface) -> void:
-	_add_triangle(ring[0], ring[1], ring[2], core, color, lights, out)
-	_add_triangle(ring[0], ring[2], ring[3], core, color, lights, out)
+		out: _Surface, give: float) -> void:
+	_add_triangle(ring[0], ring[1], ring[2], core, color, lights, out, give)
+	_add_triangle(ring[0], ring[2], ring[3], core, color, lights, out, give)
 
 
 ## Add one triangle with its front away from `core`. As in
 ## [ChunkMeshBuilder], (c - a) x (b - a) points out of the front. Each
-## corner takes the lamp light of `lights` at its place.
+## corner takes the lamp light of `lights` at its place, and the depth yield
+## `give`.
 static func _add_triangle(a: Vector3, b: Vector3, c: Vector3, core: Vector3,
-		color: Color, lights: Array, out: _Surface) -> void:
+		color: Color, lights: Array, out: _Surface, give: float) -> void:
 	var normal := (c - a).cross(b - a)
 	var outward := (a + b + c) / 3.0 - core
 
@@ -256,4 +302,5 @@ static func _add_triangle(a: Vector3, b: Vector3, c: Vector3, core: Vector3,
 		out.vertices.append(corner)
 		out.normals.append(normal)
 		out.colors.append(color)
+		out.yields.append(give)
 		TileLights.append(out.lamp, TileLights.lit(corner, normal, lights))

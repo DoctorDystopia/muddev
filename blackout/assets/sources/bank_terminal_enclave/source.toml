@@ -1,0 +1,10 @@
+title     = "Bank terminal, enclave"
+author    = "Harsh Patel"
+url       = "https://playblackout.io"
+site      = "blackout"
+license   = "LicenseRef-Blackout-Owned"
+retrieved = 2026-12-18
+notes     = "A recolour of bank1.glb in sources/bank_terminal: the same mesh with a dark red body, and no UVs."
+
+[files]
+"bank_terminal_enclave.glb" = "sha256:dbcc2fd45ef936569e5401ad29be0d643d4a1dd0898264fe8e3eb5dd49d1fe2e"

@@ -15,6 +15,9 @@ const _TRIANGLES_PER_WALL := 5 * 2
 ## The tolerance of a position compare, in world units.
 const _NEAR := 0.001
 
+## The least Y of the normal of a face that points up.
+const _UP := 0.5
+
 var _failures := 0
 
 
@@ -25,6 +28,8 @@ func _ready() -> void:
 	_a_slab_stands_on_the_ground_of_its_edge()
 	_every_face_points_out_of_its_slab()
 	_a_wall_under_a_floor_meets_it()
+	_a_wall_under_a_floor_yields_to_it()
+	_a_top_under_a_floor_that_dips_stays_under_it()
 	_a_wall_under_void_keeps_its_height()
 	_a_wall_beside_a_flight_meets_the_plane_above()
 	_a_wall_under_the_stairwell_of_a_landing_meets_it()
@@ -226,6 +231,68 @@ func _a_wall_under_the_stairwell_of_a_landing_meets_it() -> void:
 	_expect(is_equal_approx(_top(WallMeshBuilder.build(chunk, above)),
 		TerrainWorld.NEW_PLANE_RISE * ChunkMeshBuilder.HEIGHT_STEP),
 		"a wall under the stairwell behind a way down meets the plane above")
+	_expect(_yielding(WallMeshBuilder.build(chunk, above)) == Vector2i.ZERO,
+		"and its top face draws as it is, with no floor over it to yield to")
+
+
+## 12/18/2026. A top face in the plane of the floor above it flickers through
+## that floor. The top face stays at the floor, and each corner of the wall
+## yields its depth to the floor. The sides yield too, so the end face at a
+## joint of two walls does not show through the next top.
+func _a_wall_under_a_floor_yields_to_it() -> void:
+	var size: int = _Const.CHUNK_SIZE
+	var chunk := ChunkFile.blank(0, 0)
+	var above := TerrainWorld.upper_chunk(chunk, 1)
+	var rise := TerrainWorld.NEW_PLANE_RISE * ChunkMeshBuilder.HEIGHT_STEP
+
+	chunk.flags[2 * size + 2] = _Const.TILE_FLAG_WALL_NORTH
+	above.floor_names.append("concrete")
+	above.floors[2 * size + 2] = 1
+
+	var mesh := WallMeshBuilder.build(chunk, above)
+	var top_corners := _top_face(mesh).size()
+	var corners := _vertices_of(mesh).size()
+
+	_expect(mesh.surface_get_format(0) & TerrainMaterial.YIELD_FORMAT \
+		== TerrainMaterial.YIELD_FORMAT, "a wall mesh carries the depth yield array")
+	_expect(is_equal_approx(_top_face_height(mesh), rise), "the top face meets the floor")
+	_expect(_yielding(mesh) == Vector2i(top_corners, corners - top_corners),
+		"each corner of the wall yields, on the top face and on the sides")
+	_expect(_yielding(WallMeshBuilder.build(chunk)) == Vector2i.ZERO,
+		"a wall with no plane above yields nothing")
+
+
+## The floor above drops toward the middle of the tile. The inner corners of
+## the top stay under it, so the floor still hides the whole top.
+func _a_top_under_a_floor_that_dips_stays_under_it() -> void:
+	var size: int = _Const.CHUNK_SIZE
+	var side: int = _Const.CHUNK_CORNERS_PER_SIDE
+	var chunk := ChunkFile.blank(0, 0)
+	var above := TerrainWorld.upper_chunk(chunk, 1)
+	var high := TerrainWorld.NEW_PLANE_RISE
+
+	# Tile (2, 2) has a north wall. The north corners of the tile above are
+	# high, and its south corners are low.
+	chunk.flags[2 * size + 2] = _Const.TILE_FLAG_WALL_NORTH
+	above.floor_names.append("concrete")
+	above.floors[2 * size + 2] = 1
+	above.heights[3 * side + 2] = high
+	above.heights[3 * side + 3] = high
+	above.heights[2 * side + 2] = high - 24
+	above.heights[2 * side + 3] = high - 24
+
+	var over := 0
+
+	for vertex: Vector3 in _top_face(WallMeshBuilder.build(chunk, above)):
+		var u := vertex.x + 0.5
+		var v := -vertex.z + 0.5
+		var floor_y := ChunkMeshBuilder.surface_height(above, u, v) \
+			* ChunkMeshBuilder.HEIGHT_STEP
+
+		if vertex.y > floor_y + _NEAR:
+			over += 1
+
+	_expect(over == 0, "no corner of the top face rises past the floor that dips")
 
 
 func _walls_down_draws_low() -> void:
@@ -335,6 +402,57 @@ static func _top(mesh: ArrayMesh) -> float:
 	var top := -INF
 
 	for vertex: Vector3 in _vertices_of(mesh):
+		top = maxf(top, vertex.y)
+
+	return top
+
+
+## The corners of each face of a mesh that points up: the top faces of its
+## walls.
+static func _top_face(mesh: ArrayMesh) -> PackedVector3Array:
+	var found := PackedVector3Array()
+
+	if mesh.get_surface_count() == 0:
+		return found
+
+	var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	var vertices := _vertices_of(mesh)
+
+	for index: int in vertices.size():
+		if normals[index].y > _UP:
+			found.append(vertices[index])
+
+	return found
+
+
+## How many corners of a mesh yield their depth: (on a top face, on a side).
+static func _yielding(mesh: ArrayMesh) -> Vector2i:
+	var count := Vector2i.ZERO
+
+	if mesh.get_surface_count() == 0:
+		return count
+
+	var arrays := mesh.surface_get_arrays(0)
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var yields: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+
+	for index: int in yields.size():
+		if yields[index] != TerrainMaterial.YIELD:
+			continue
+
+		if normals[index].y > _UP:
+			count.x += 1
+		else:
+			count.y += 1
+
+	return count
+
+
+## The highest corner of the top faces of a mesh.
+static func _top_face_height(mesh: ArrayMesh) -> float:
+	var top := -INF
+
+	for vertex: Vector3 in _top_face(mesh):
 		top = maxf(top, vertex.y)
 
 	return top

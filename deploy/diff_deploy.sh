@@ -15,7 +15,7 @@
 #                 server.conf imports
 #   reload        the other server code in blackout/     it changed
 #   Godot export  godot/, minus the exclude_filter of    it changed, or no build
-#                 the Web preset                          exists
+#                 the Web preset and minus *.md           exists
 #   R2 publish    the export, the model tree, and the    always, and publish.sh
 #                 music tree                             uploads only changed files
 #   site deploy   the sources of playblackout-site,      they changed. The leg
@@ -51,8 +51,12 @@ EVENNIA="$REPO_ROOT/evenv/Scripts/evennia.exe"
 GODOT_BIN="${GODOT_BIN:-/c/Users/NickR/Games/Projects/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe}"
 
 # The server leg ignores these. Each one has its own leg or needs no deploy.
+# The server never reads world/versions/ or world/structures/. The terrain
+# editor and scripts/world_versions.py read them.
 SERVER_EXCLUDES=(
     ":(exclude)blackout/world/chunks"
+    ":(exclude)blackout/world/versions"
+    ":(exclude)blackout/world/structures"
     ":(exclude)blackout/assets"
     ":(exclude)blackout/web/static/webclient/models"
     ":(exclude)blackout/web/static/webclient/music"
@@ -211,6 +215,8 @@ if [ "${#PORTAL_FILES[@]}" -eq 0 ]; then
 fi
 hash_git_files "${PORTAL_FILES[@]}" > "$NOW_DIR/portal.list"
 mapfile -t GODOT_EXCLUDES < <( godot_excludes )
+# The export packs no Markdown file, so a README edit needs no export.
+GODOT_EXCLUDES+=( ":(exclude)*.md" )
 hash_git_files godot "${GODOT_EXCLUDES[@]}" > "$NOW_DIR/godot.list"
 if [ -n "$SITE_DIR" ]; then
     site_list > "$NOW_DIR/site.list"
@@ -336,6 +342,16 @@ else
     if [ "$DO_GODOT" -eq 1 ] && [ -n "$SITE_DIR" ]; then
         WASM_CODE="$( curl -sS -o /dev/null -w '%{http_code}' https://playblackout.io/client/index.wasm || true )"
         echo "playblackout.io/client/index.wasm -> $WASM_CODE"
+        # Each export changes index.pck, and index.wasm only with a new
+        # engine. Thus, the size of the served pack tells if R2 has this build.
+        read -r PCK_CODE PCK_BYTES < <( curl -sS -o /dev/null \
+            -w '%{http_code} %{size_download}\n' https://playblackout.io/client/index.pck \
+            || echo "000 0" )
+        LOCAL_PCK_BYTES="$( stat -c %s "$BUILD_DIR/index.pck" 2>/dev/null || echo 0 )"
+        echo "playblackout.io/client/index.pck -> $PCK_CODE, $PCK_BYTES bytes (local $LOCAL_PCK_BYTES)"
+        if [ "$PCK_BYTES" != "$LOCAL_PCK_BYTES" ]; then
+            echo "  the served pack differs from the local build -- see deploy/webexport/README.md" >&2
+        fi
     fi
 fi
 

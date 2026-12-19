@@ -264,9 +264,11 @@ func _build_bar(with_clips: bool) -> void:
 	add_child(FigureFields.label("Body type that the dock shows"))
 	add_child(_body)
 
-	if with_clips:
-		_clip_list.tooltip_text = "The clip that Play plays on each stand."
-		add_child(_clip_list)
+	# The list always goes into the tree, so the dock frees it. A dock with no
+	# clips hides it. A list outside the tree leaked at each editor exit.
+	_clip_list.tooltip_text = "The clip that Play plays on each stand."
+	_clip_list.visible = with_clips
+	add_child(_clip_list)
 
 	add_child(_play_bar)
 	_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

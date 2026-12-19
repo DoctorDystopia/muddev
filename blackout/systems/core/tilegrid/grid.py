@@ -15,13 +15,13 @@ reads one element at a time. A 64 x 64 chunk is 12,417 ints in three lists.
 
 Why heights are integers
 ------------------------
-DESIGN-0011 section 6.4. The Python server and the GDScript client must get
-the same slope and the same tile height. Two float pipelines give two answers.
+The Python server and the GDScript client must get the same slope and the same
+tile height. Two float pipelines give two answers.
 
 The tile height
 ---------------
 The height of a tile, for gameplay, is the LOWEST of its four corners. This is
-the one function that says so. The client uses the same rule (Phase 5).
+the one function that says so. The client uses the same rule.
 
 Coordinates are global
 ----------------------
@@ -30,9 +30,12 @@ A chunk is a unit of storage, not a wall. Tile (x, y) is in chunk
 right chunk too. Y grows to the north.
 """
 
+
+
 from dataclasses import dataclass, field
 
 from . import constants as const
+
 
 
 # ─── Private helper routines ─────────────────────────────────────────────────
@@ -40,6 +43,7 @@ from . import constants as const
 def _filled(count: int, value: int) -> list:
     """Return a new list of `count` copies of `value`."""
     return [value] * count
+
 
 
 # ─── Public routines / Classes ───────────────────────────────────────────────
@@ -67,6 +71,7 @@ class Chunk:
     flags: list = field(default_factory=lambda: _filled(
         const.CHUNK_SIZE * const.CHUNK_SIZE, const.FLAG_NONE))
 
+
     def __post_init__(self):
         """Refuse a chunk whose lists do not have the chunk shape."""
         corner_count = const.CORNERS_PER_SIDE * const.CORNERS_PER_SIDE
@@ -81,6 +86,7 @@ class Chunk:
                              % (tile_count, tile_count))
 
 
+
 class TileGrid:
     """
     Every loaded chunk, looked up by global tile coordinates.
@@ -90,22 +96,27 @@ class TileGrid:
     with no query.
     """
 
+
     def __init__(self):
         self._chunks = {}
+
 
     def add_chunk(self, chunk: Chunk) -> None:
         """Load one chunk. A chunk at the same coordinates is replaced."""
         self._chunks[(chunk.cx, chunk.cy)] = chunk
 
+
     def chunk_count(self) -> int:
         """Return how many chunks are loaded."""
         return len(self._chunks)
+
 
     def has_tile(self, x: int, y: int) -> bool:
         """Return True if a loaded chunk holds tile (x, y)."""
         chunk_key = (x // const.CHUNK_SIZE, y // const.CHUNK_SIZE)
 
         return chunk_key in self._chunks
+
 
     def flags_at(self, x: int, y: int) -> int:
         """
@@ -138,6 +149,7 @@ class TileGrid:
 
         return chunk.flags[index]
 
+
     def corner_heights(self, x: int, y: int) -> tuple:
         """
         Purpose: Return the four corner heights of one tile.
@@ -168,6 +180,7 @@ class TileGrid:
         return (heights[south], heights[south + 1],
                 heights[north], heights[north + 1])
 
+
     def tile_height(self, x: int, y: int) -> int:
         """
         Return the gameplay height of a tile: its lowest corner. The path
@@ -184,12 +197,14 @@ class TileGrid:
         return min(heights[south], heights[south + 1],
                    heights[north], heights[north + 1])
 
+
     def floor_at(self, x: int, y: int) -> int:
         """Return the floor type index of one loaded tile."""
         size = const.CHUNK_SIZE
         chunk = self._chunks[(x // size, y // size)]
 
         return chunk.floors[(y % size) * size + (x % size)]
+
 
     def check_step(self, start: tuple, end: tuple,
                    walk_limit=const.WALK_LIMIT) -> str:
@@ -243,6 +258,7 @@ class TileGrid:
 
         return self._check_slope(start, end, walk_limit)
 
+
     def _check_entry(self, end: tuple) -> str:
         """Refuse a target tile that holds no player."""
         if not self.has_tile(end[0], end[1]):
@@ -254,6 +270,7 @@ class TileGrid:
             return const.STEP_BLOCKED
 
         return const.STEP_OK
+
 
     def _check_edge(self, start: tuple, end: tuple, offset: tuple) -> str:
         """Refuse a cardinal step across a wall on either side of the edge."""
@@ -267,6 +284,7 @@ class TileGrid:
             return const.STEP_WALL
 
         return const.STEP_OK
+
 
     def _check_corner(self, start: tuple, dx: int, dy: int) -> str:
         """
@@ -283,6 +301,7 @@ class TileGrid:
 
         return const.STEP_OK
 
+
     def _is_open_leg(self, start: tuple, side: tuple, end: tuple) -> bool:
         """Return True if start -> side -> end crosses no wall and no block."""
         entry = self._check_entry(side)
@@ -296,6 +315,7 @@ class TileGrid:
         second = self._check_edge(side, end, second_offset)
 
         return first == const.STEP_OK and second == const.STEP_OK
+
 
     def _check_slope(self, start: tuple, end: tuple, walk_limit) -> str:
         """Refuse a height change above the walk limit."""

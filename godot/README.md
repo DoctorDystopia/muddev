@@ -557,7 +557,7 @@ So the light splits in two:
 | Part | Where | What it does |
 |---|---|---|
 | The bake | `world/terrain/tile_lights.gd` | Finds the lamps that reach a chunk, from the chunk and its eight neighbours on the same plane. Gives each vertex of the ground, the walls, and the props the colour that those lamps add: the glow of the lamp, times the square of the falloff, times how much the face turns toward it. A face away from a lamp stays dark |
-| The material | `world/terrain/terrain_material.gd`, `terrain.gdshader` | One shader for the client and the editor. The vertex colour is the albedo, as before. The CUSTOM0 array of a mesh is its baked light, and the shader sends it out as emission. Thus a lamp shows in a dark area, where the sun gives the albedo nothing |
+| The material | `world/terrain/terrain_material.gd`, `terrain.gdshader` | One shader for the client and the editor. The vertex colour is the albedo, as before. The CUSTOM0 array of a mesh is its baked light, and the shader sends it out as emission. Thus a lamp shows in a dark area, where the sun gives the albedo nothing. The CUSTOM1 array is the depth yield of a wall under a floor (`depth_yield.gdshaderinc`) |
 | The bulb | `PropMeshBuilder` | The lamp of a lamp post, the glass of an oil lamp, and the flame of a torch glow with the light of their rows |
 | The real lights | `world/pane/figure_lights.gd` | One `OmniLight3D` on each of the `MAX_LIGHTS` lamps nearest the player. No shadow, a fade with the distance, and a cull mask of the entity layer only. `FigureLights.mark_entity` puts each figure, each item, and the avatar on that layer. The ground never counts them |
 
@@ -1799,6 +1799,17 @@ The rules that the editor keeps:
 - **A wall meets the floor above it.** Where the same tile of the plane above
   has a floor, the wall top takes the corner heights of that tile.
   `WallMeshBuilder` draws it this way in the client and in the editor.
+- **A wall under a floor yields its depth to that floor** (12/18/2026).
+  The wall top and the floor lie in one plane, so the wall top flickered
+  through the ground over a tunnel and through the edge of a roof. Each
+  corner of that wall carries a yield in the CUSTOM1 array. The shader moves
+  it a little away from the camera on its own view ray. The pixels stay the
+  same, and the floor wins each one. `world/terrain/depth_yield.gdshaderinc`
+  owns the rule, and `terrain.gdshader` and the ghost shader both read it.
+  The whole wall yields, so its faces keep their depth order. A top that
+  yields alone lets the end face at each wall joint show through as a dot.
+  The geometry does not move: a lowered top lets the sides stand above it,
+  and each wall joint then shows a dark tick.
 
 ### The Build tab
 
@@ -2923,7 +2934,8 @@ Since 11/02/2026 the plugin `addons/blackout_models/` adds one 3D model to
 the model pipeline. It does the steps of `python -m assets.pipeline add`
 in one form, the Models dock. Nick chose a form and JSON commands over the
 terminal wizard through a pipe. `blackout/assets/README.md` ("The model
-form") owns the commands and the rules.
+form") owns the commands and the rules. The web export excludes the
+directory.
 
 To add a model:
 
@@ -3257,6 +3269,11 @@ tests of the views are in `tests/scenes/`, and the tests of a plugin are in
 `tests/addons/<plugin>/`. `tests/smoke/` holds the four `smoke_*` scenes, and
 `tests/bench/` holds the benches and the spikes. Put a new test in the
 directory of its subject. No file goes into the root of `tests/`.
+
+**The web export leaves out `tests/`** (`exclude_filter` in
+`export_presets.cfg`, 12/09/2026). Before, the tests were 28% of
+`index.pck`. Thus, a test edit starts no export in `deploy/diff_deploy.sh`.
+No game script may load a file under `tests/`.
 
 Two of them guard the SCENE, not a model, and that is the gap that every other
 test leaves:

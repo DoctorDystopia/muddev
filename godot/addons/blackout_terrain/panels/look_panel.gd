@@ -113,8 +113,10 @@ var _marks_timer := Timer.new()
 var _floor_grid: GridContainer
 var _wall_grid: GridContainer
 var _floor_pickers := {}
-var _cliff := ColorPickerButton.new()
-var _water := ColorPickerButton.new()
+# `_fill_floor_grid` makes these two in `_init`. A picker made here was never
+# in the tree, and it leaked at each editor exit.
+var _cliff: ColorPickerButton
+var _water: ColorPickerButton
 var _prop_pickers := {}
 var _wall_pickers := {}
 var _wall_heights := {}

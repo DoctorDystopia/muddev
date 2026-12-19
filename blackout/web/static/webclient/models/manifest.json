@@ -2,6 +2,7 @@
   "anvil": "world_objects/anvil.glb",
   "atum_musa": "npcs/atum_musa.glb",
   "bank_terminal": "world_objects/bank_terminal.glb",
+  "bank_terminal_enclave": "world_objects/bank_terminal_enclave.glb",
   "big_mutant": "npcs/mutant_raider.glb",
   "blood_sword": "items/blood_sword.glb",
   "bong": "npcs/bong.glb",

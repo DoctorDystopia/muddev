@@ -245,16 +245,15 @@ NPCS = {
             max_hp=20,
             attack_speed=4,
             combat_stat_bonuses={
-                # stats based on OSRS chaos druid, defenses lowered for flavor
-                # https://oldschool.runescape.wiki/w/Chaos_druid
+                # melee attack bonuses
                 "melee_stab_attack_bonus": 0,
                 "melee_slash_attack_bonus": 0,
                 "melee_crush_attack_bonus": 0,
-                # Defense bonuses
+                # melee defense bonuses
                 "melee_stab_defense_bonus": -42, # based on OSRS gnome child
                 "melee_slash_defense_bonus": -15,
                 "melee_crush_defense_bonus": 0,
-                # Other bonuses
+                # other bonuses
                 "melee_strength_bonus": 8,
             },
             combat_styles=_headbutt_crush_aggressive_combat_style(),

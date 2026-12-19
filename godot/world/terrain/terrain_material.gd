@@ -20,12 +20,28 @@ extends RefCounted
 ## one mesh of 64 by 64 tiles. Thus a street of 20 lamps gets light from 8
 ## of them. The bake has no limit, and it costs nothing at runtime. The few
 ## real lights go to the figures alone ([FigureLights]).
+##
+## ## The depth yield (12/18/2026)
+##
+## The CUSTOM1 array of a mesh is the depth yield of each vertex: 1 for a face
+## that gives way to a face in its own plane, else 0. The shader moves a
+## yielding vertex a little away from the camera, on its own view ray.
+## `depth_yield.gdshaderinc` gives the reason and the rule. Only
+## [WallMeshBuilder] writes the array, for a wall under a floor. A mesh with
+## no CUSTOM1 array reads zeros.
 
 const SHADER := preload("res://world/terrain/terrain.gdshader")
 
 ## The format flag of a mesh with a lamp array: three floats for each
 ## vertex, in CUSTOM0.
 const LAMP_FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+
+## The format flag of a mesh with a depth yield array: one float for each
+## vertex, in CUSTOM1.
+const YIELD_FORMAT := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+
+## The depth yield of a vertex that gives way to a face in its own plane.
+const YIELD := 1.0
 
 ## The name of the tint uniform of the shader.
 const TINT := "tint"
@@ -48,22 +64,29 @@ static func set_tint(material: ShaderMaterial, tint: Color) -> void:
 
 
 ## Add one triangle surface with a lamp array to `mesh`. `arrays` has the
-## vertices, the normals, the colours, and the lamp array in
-## [constant Mesh.ARRAY_CUSTOM0]. A surface with no vertex is not added,
+## vertices, the normals, the colours, the lamp array in
+## [constant Mesh.ARRAY_CUSTOM0], and maybe the depth yield array in
+## [constant Mesh.ARRAY_CUSTOM1]. A surface with no vertex is not added,
 ## because Godot refuses an empty surface.
 static func add_surface(mesh: ArrayMesh, arrays: Array) -> void:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var format := LAMP_FORMAT
 
 	if vertices.is_empty():
 		return
 
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, LAMP_FORMAT)
+	if arrays[Mesh.ARRAY_CUSTOM1] != null:
+		format |= YIELD_FORMAT
+
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 
 
 ## The surface arrays of a mesh under construction, in the shape that
-## [method add_surface] takes.
+## [method add_surface] takes. `yields` is the depth yield of each vertex.
+## Empty gives no CUSTOM1 array, and then no vertex yields.
 static func arrays_of(vertices: PackedVector3Array, normals: PackedVector3Array,
-		colors: PackedColorArray, lamp: PackedFloat32Array) -> Array:
+		colors: PackedColorArray, lamp: PackedFloat32Array,
+		yields := PackedFloat32Array()) -> Array:
 	var arrays := []
 
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -71,6 +94,9 @@ static func arrays_of(vertices: PackedVector3Array, normals: PackedVector3Array,
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_CUSTOM0] = lamp
+
+	if not yields.is_empty():
+		arrays[Mesh.ARRAY_CUSTOM1] = yields
 
 	return arrays
 

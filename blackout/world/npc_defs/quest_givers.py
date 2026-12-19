@@ -11,7 +11,10 @@ Description: The NpcDef entries of the NPCs that give a quest and have no
              `godot/dialogue/oasis_lone_android.dialogue` (11/12/2026).
 """
 
+
+
 from world.npc_database import NPC_TYPECLASS_TALKATIVE, NpcDef
+
 
 
 NPCS = {

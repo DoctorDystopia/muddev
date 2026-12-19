@@ -19,12 +19,16 @@ Description: The NpcDef entries of the two NPCs of the Augmentation intro
              nothing.
 """
 
+
+
 from systems.gameplay.quests.content import quest_augmentation_intro as quest
 from world.npc_database import NPC_TYPECLASS_TALKATIVE, NpcDef
 
 
+
 # The model of an NPC with no model record of its own.
 _FALLBACK_ASSET_KEY = "talkative_npc"
+
 
 
 NPCS = {

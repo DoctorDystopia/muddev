@@ -11,6 +11,8 @@ Description: The Preceptor NpcDef entries (DESIGN-0012).
              one.
 """
 
+
+
 from systems.gameplay.exterminator.preceptors import (
     PRECEPTOR_ATTICUS_QUIN,
     PRECEPTOR_ATUM_MUSA,
@@ -18,8 +20,10 @@ from systems.gameplay.exterminator.preceptors import (
 from world.npc_database import NPC_TYPECLASS_PRECEPTOR, NpcDef
 
 
+
 # The model of a Preceptor with no model record of its own.
 _FALLBACK_ASSET_KEY = "talkative_npc"
+
 
 
 NPCS = {

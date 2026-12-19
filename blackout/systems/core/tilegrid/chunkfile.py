@@ -5,9 +5,9 @@ Creation date: 09/24/2026
 Description: The chunk file: read it, check it, and write it in the one
              canonical layout.
 
-DESIGN-0011 section 6.2. One file holds every fact about one chunk on one
-plane. The Godot editor (Phase 3) writes it, and the server reads it. Nothing
-copies it. `godot/world/terrain/chunk_file.gd` is the GDScript twin of this
+One file holds every fact about one chunk on one plane. The Godot editor
+writes it, and the server reads it. Nothing copies it.
+`godot/world/terrain/chunk_file.gd` is the GDScript twin of this
 module, and the parity test holds the two to the same answers.
 
 The layout, format 1

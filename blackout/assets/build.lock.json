@@ -11,6 +11,10 @@
     "inputs": "sha256:99d09997e1c5ea4f9d74de54ef3418bec45cd1d09cf51ad2ce81715b2edfda1e",
     "output": "sha256:cc8c3e55dec8e1196af1623550823f695ebad88b1f35d6c57d74a015d0daa52c"
   },
+  "bank_terminal_enclave": {
+    "inputs": "sha256:a47b3516aa3b7d0853edbdb7a2f5afa62fe5e0fe168126e44043553e71477bda",
+    "output": "sha256:53669e1148aff38866ff28db932829d03c1baebbd0be5f31327d87a257775767"
+  },
   "blood_sword": {
     "inputs": "sha256:61d24e5b82b27c92a85bcf5c2e2f97eef64b8a7f7e3d239165c69173177f4954",
     "output": "sha256:290ed8c93de35e229ed878f648d43264ae4c09ce9e7b3e3621fe955568d8bbb5"

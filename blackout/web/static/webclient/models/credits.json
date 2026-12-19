@@ -24,6 +24,17 @@
     ]
   },
   {
+    "title": "Bank terminal, enclave",
+    "author": "Harsh Patel",
+    "url": "https://playblackout.io",
+    "license": "Made for Blackout",
+    "license_url": "",
+    "confirmed": true,
+    "models": [
+      "bank_terminal_enclave"
+    ]
+  },
+  {
     "title": "Bloody sword2",
     "author": "Harsh Patel",
     "url": "https://playblackout.io",

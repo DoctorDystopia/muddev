@@ -143,8 +143,8 @@ run:
 | Constants | `statefeed/constants.py` | Always. The check is cheap |
 | Tile sync | `world/chunks/*.json` | A chunk file is different from the tile sync stamp |
 | Reboot | The Portal plugin modules, and each `server.conf` module that they import | One of them changed |
-| Reload | The other server code under `blackout/` | It changed |
-| Godot export | `godot/`, minus the `exclude_filter` of the Web preset | It changed, or `webexport/build/` has no export |
+| Reload | The other server code under `blackout/`, minus `world/versions/` and `world/structures/` | It changed |
+| Godot export | `godot/`, minus the `exclude_filter` of the Web preset and minus `*.md` | It changed, or `webexport/build/` has no export |
 | R2 publish | The export and the model tree | Always. `publish.sh --changed-only` uploads only the files that changed |
 | Site deploy | The sources of `playblackout-site`, minus `docs/` and `README.md` | One of them changed. The leg builds `dist/` first |
 
@@ -162,7 +162,17 @@ reboot also does the work of a reload.
   list was `godot_websocket.py`, `websocket.py`, `bbcode.py`, and
   `portal_services_plugins.py`.
 - `godot/export_presets.cfg` gives the files that the export leaves out. A
-  change to the terrain editor addon thus starts no export.
+  change to the terrain editor addon or to `godot/tests/` thus starts no
+  export.
+
+The server never reads the version shelf (`world/versions/`) or the
+structure templates (`world/structures/`). Only the terrain editor and
+`scripts/world_versions.py` read them. Thus, a saved version starts no
+reload.
+
+The verify leg asks for `index.wasm` and `index.pck`. Each export changes
+the pack, so the leg compares the size of the served pack with the size of
+the local build. A difference prints a warning.
 
 **The site deploy is not tied to the publish.** The worker reads each R2
 object on each request, and it has no edge cache. Thus, a new R2 object needs

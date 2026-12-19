@@ -21,6 +21,13 @@ Options pane.
 - License: Made for Blackout
 - Models: `bank_terminal`
 
+## Bank terminal, enclave
+
+- Author: Harsh Patel
+- Source: https://playblackout.io
+- License: Made for Blackout
+- Models: `bank_terminal_enclave`
+
 ## Bloody sword2
 
 - Author: Harsh Patel

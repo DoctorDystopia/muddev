@@ -7,12 +7,11 @@ Description: The room Z of each plane of the tile world, and the plane of a
 
 Why a Z for each plane
 ----------------------
-DESIGN-0011 Phase 7. A tile room carries the three xyzgrid tags. The Z tag of
-plane 0 is the world name, `tile_world`, as it was before planes. Each other
-plane p gets `tile_world_p<p>`. A plane under the ground has a minus sign in
-its Z: plane -1 gets `tile_world_p-1` (11/28/2026). Thus:
+A tile room carries the three xyzgrid tags. The Z tag of plane 0 is the world name,
+`tile_world`, as it was before planes. Each other plane p gets `tile_world_p<p>`.
+A plane under the ground has a minus sign in its Z: plane -1 gets `tile_world_p-1`.
+Thus:
 
-- No room of plane 0 needed a migration.
 - A different plane is a different Z. Reach and sight already refuse a
   different Z, so no shot crosses planes.
 - Each plane has its own pool, `<plane Z>_pool`, which no plane Z matches.
@@ -20,13 +19,17 @@ its Z: plane -1 gets `tile_world_p-1` (11/28/2026). Thus:
 This module holds no Evennia import, so any reader of a Z can use it.
 """
 
+
+
 from . import constants as const
+
 
 
 # ─── Private module globals ──────────────────────────────────────────────────
 
 # World name -> {room Z -> plane}, for `plane_of_z`. Filled on the first ask.
 _PLANE_OF_Z: dict = {}
+
 
 
 # ─── Public routines ─────────────────────────────────────────────────────────
@@ -36,9 +39,11 @@ def all_planes() -> range:
     return range(const.PLANE_MIN, const.PLANE_MAX + 1)
 
 
+
 def is_plane(plane) -> bool:
     """Return True if `plane` is a plane number of the tile world."""
     return const.PLANE_MIN <= plane <= const.PLANE_MAX
+
 
 
 def plane_z(plane: int, world_z: str = const.WORLD_Z) -> str:
@@ -47,6 +52,7 @@ def plane_z(plane: int, world_z: str = const.WORLD_Z) -> str:
         return world_z
 
     return const.PLANE_Z_TEMPLATE.format(world=world_z, plane=plane)
+
 
 
 def plane_of_z(z, world_z: str = const.WORLD_Z):

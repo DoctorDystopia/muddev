@@ -13,7 +13,11 @@
 //
 // The tint is the colour of a ghost plane in the editor. The game leaves it
 // white.
+//
+// CUSTOM1.r is the depth yield of the vertex. See depth_yield.gdshaderinc.
 shader_type spatial;
+
+#include "res://world/terrain/depth_yield.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
@@ -21,6 +25,7 @@ varying vec3 lamp;
 
 void vertex() {
 	lamp = CUSTOM0.rgb;
+	POSITION = yielded_position(PROJECTION_MATRIX, MODELVIEW_MATRIX, VERTEX, CUSTOM1.r);
 }
 
 void fragment() {

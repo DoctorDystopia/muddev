@@ -1,0 +1,3 @@
+source = "bank_terminal_enclave"
+file   = "bank_terminal_enclave.glb"
+variant_of = "bank_terminal"

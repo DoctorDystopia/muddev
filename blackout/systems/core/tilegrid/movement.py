@@ -8,19 +8,22 @@ What replaces the exits
 -----------------------
 On an xyzgrid map, `north` is an exit object, and a step is a traversal of it.
 A tile room has no exits, because the room at the next tile may not exist yet.
-DESIGN-0011 section 6.1 moves the rule into data:
+Moving the rule into data:
 
 1. `TileGrid.check_step` reads the walk flags and the heights.
 2. `TileRooms.ensure_room` gets the room at the next tile, or makes one.
-3. `move_to` moves the thing, with every Evennia hook, as today.
+3. `move_to` moves the thing, with every Evennia hook.
 4. `TileRooms.release` gives back the room behind, if it is empty now.
 
-A telnet player keeps the same words. Phase 4 puts a command in front of this
+A telnet player keeps the same words. There is a command for this
 routine. The command owns the message for each refusal, so this module holds
 no player text.
 """
 
+
+
 from . import constants as const
+
 
 
 # ─── Public routines ─────────────────────────────────────────────────────────
@@ -36,6 +39,7 @@ def tile_of(rooms, room):
         return None
 
     return (coordinates[0], coordinates[1])
+
 
 
 def step(grid, rooms, mover, direction: str,
@@ -77,6 +81,7 @@ def step(grid, rooms, mover, direction: str,
     return result
 
 
+
 def _plan_stride(grid, start: tuple, directions: list, walk_limit,
                  transition) -> tuple:
     """
@@ -111,6 +116,7 @@ def _plan_stride(grid, start: tuple, directions: list, walk_limit,
         return (const.STEP_OK, hops + 1, jump)
 
     return (const.STEP_OK, len(directions), at)
+
 
 
 def stride(grid, rooms, mover, directions: list,
@@ -156,6 +162,7 @@ def stride(grid, rooms, mover, directions: list,
     Author: Nick Hobar
     Creation date: 09/29/2026
     """
+
     source = mover.location
     start = tile_of(rooms, source)
 
@@ -178,6 +185,7 @@ def stride(grid, rooms, mover, directions: list,
     rooms.release(source)
 
     return (const.STEP_OK, hops)
+
 
 
 def place(rooms, thing, x: int, y: int, **move_kwargs) -> bool:
@@ -206,6 +214,7 @@ def place(rooms, thing, x: int, y: int, **move_kwargs) -> bool:
     Author: Nick Hobar
     Creation date: 09/24/2026
     """
+    
     source = thing.location
     target = rooms.ensure_room(x, y)
     moved = thing.move_to(target, move_type="teleport", **move_kwargs)

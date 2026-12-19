@@ -46,6 +46,8 @@ for the new ones. Then it resets the handler cache, so the next read through
 cache that `XYZRoom.xyz` reads first.
 """
 
+
+
 from evennia.contrib.grid.xyzgrid.xyzroom import (
     MAP_X_TAG_CATEGORY,
     MAP_Y_TAG_CATEGORY,
@@ -55,6 +57,7 @@ from evennia.objects.models import ObjectDB
 from evennia.utils.create import create_object
 
 from . import constants as const
+
 
 
 # ─── Private constant definitions ────────────────────────────────────────────
@@ -77,6 +80,7 @@ _CACHED_XYZ_ATTR: str = "_xyz"
 _TAG_LINK = ObjectDB.db_tags.through
 
 
+
 # ─── Private helper routines ─────────────────────────────────────────────────
 
 def _room_typeclass():
@@ -90,14 +94,17 @@ def _room_typeclass():
     return TileRoom
 
 
+
 def _chunk_of(x: int, y: int) -> tuple:
     """Return the chunk coordinates of tile (x, y)."""
     return (x // const.CHUNK_SIZE, y // const.CHUNK_SIZE)
 
 
+
 def _chebyshev_metric(dx: int, dy: int, radius: int) -> bool:
     """Return True if the offset is inside a square of this radius."""
     return max(abs(dx), abs(dy)) <= radius
+
 
 
 # ─── Public routines / Classes ───────────────────────────────────────────────
@@ -121,6 +128,7 @@ class TileRooms:
         self._tags = {}
         self._pinned = set()
 
+
     # ── Pins ─────────────────────────────────────────────────────────────
 
     def pin(self, tiles) -> None:
@@ -134,13 +142,16 @@ class TileRooms:
         """
         self._pinned.update(tuple(tile) for tile in tiles)
 
+
     def unpin(self, tiles) -> None:
         """Let the room of each tile go back to the pool when it is empty."""
         self._pinned.difference_update(tuple(tile) for tile in tiles)
 
+
     def is_pinned(self, x: int, y: int) -> bool:
         """Return True if the room of tile (x, y) never goes to the pool."""
         return (x, y) in self._pinned
+
 
     # ── Reads ────────────────────────────────────────────────────────────
 
@@ -148,17 +159,21 @@ class TileRooms:
         """Return the live room at tile (x, y), or None."""
         return self._live.get((x, y))
 
+
     def live_rooms(self) -> list:
         """Return ((x, y), room) of every live room, sorted by tile."""
         return sorted(self._live.items(), key=lambda item: item[0])
+
 
     def live_count(self) -> int:
         """Return how many tiles have a room now."""
         return len(self._live)
 
+
     def pool_count(self) -> int:
         """Return how many empty rooms wait in the pool."""
         return len(self._pool)
+
 
     def rooms_near(self, x: int, y: int, radius: int, metric=None) -> list:
         """
@@ -202,6 +217,7 @@ class TileRooms:
 
         return found
 
+
     # ── Writes ───────────────────────────────────────────────────────────
 
     def ensure_room(self, x: int, y: int):
@@ -242,6 +258,7 @@ class TileRooms:
         self._index(room, x, y)
 
         return room
+
 
     def release(self, room) -> bool:
         """
@@ -285,6 +302,7 @@ class TileRooms:
 
         return True
 
+
     def sweep(self) -> int:
         """
         Purpose: Give back every live room that holds nothing now.
@@ -324,6 +342,7 @@ class TileRooms:
 
         return released
 
+
     def load(self) -> None:
         """
         Purpose: Rebuild the index and the pool from the database.
@@ -355,6 +374,7 @@ class TileRooms:
             x, y, _z = room.xyz
             self._index(room, x, y)
 
+
     # ── Private ──────────────────────────────────────────────────────────
 
     def _tile_of(self, room):
@@ -371,9 +391,11 @@ class TileRooms:
 
         return tile
 
+
     def _index(self, room, x: int, y: int) -> None:
         self._live[(x, y)] = room
         self._by_chunk.setdefault(_chunk_of(x, y), set()).add((x, y))
+
 
     def _unindex(self, tile: tuple) -> None:
         del self._live[tile]
@@ -382,6 +404,7 @@ class TileRooms:
         if chunk_tiles is not None:
             chunk_tiles.discard(tile)
 
+
     def _create(self, x: int, y: int):
         """Make a new TileRoom at tile (x, y)."""
         tags = [(str(x), MAP_X_TAG_CATEGORY),
@@ -389,6 +412,7 @@ class TileRooms:
                 (self.world_z, MAP_Z_TAG_CATEGORY)]
 
         return create_object(_room_typeclass(), key=const.ROOM_KEY, tags=tags)
+
 
     def _tag(self, value, category: str):
         """Return the Tag row for one coordinate value. Cached."""
@@ -401,6 +425,7 @@ class TileRooms:
             self._tags[cache_key] = tag
 
         return tag
+
 
     def _retag(self, room, new_xyz: tuple) -> None:
         """
